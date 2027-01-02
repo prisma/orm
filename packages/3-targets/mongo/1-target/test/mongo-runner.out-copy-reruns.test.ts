@@ -29,22 +29,22 @@ const execute = (
 ) => executeInSpace(harness, ops, executionChecks, callbacks, { dirName: '20261201T0000_change' });
 
 const FILTER = { at: { $exists: true } };
-const unionCopy = await dataTransform('move Measurement to measurements', {
+const unionCopy = dataTransform('move Measurement to measurements', {
   run: () =>
     rawAggregate('measurements', [
       { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }] } },
       { $out: 'measurements' },
     ]),
 });
-const renameCopy = await dataTransform('copy readings to measurements', {
+const renameCopy = dataTransform('copy readings to measurements', {
   run: () => rawAggregate('measurements', [{ $unionWith: 'readings' }, { $out: 'measurements' }]),
 });
-const loneCopy = await dataTransform('move Measurement to measurements', {
+const loneCopy = dataTransform('move Measurement to measurements', {
   run: () => rawAggregate('events', [{ $match: FILTER }, { $out: 'measurements' }]),
 });
 const deletion = deleteDocuments({ collection: 'events', filter: FILTER });
-const failingUpdate = await dataTransform('fill status', { run: () => makeRunPlan() });
-const checkedTransform = await dataTransform('fill name', {
+const failingUpdate = dataTransform('fill status', { run: () => makeRunPlan() });
+const checkedTransform = dataTransform('fill name', {
   check: { source: () => rawAggregate('events', [{ $match: { name: null } }, { $limit: 1 }]) },
   run: () => makeRunPlan(),
 });
@@ -90,7 +90,7 @@ const MAJORITY_COUNT =
 
 const unfinished = `Operation data_transform.move Measurement to measurements copied documents into collection measurements with an $out stage, and operation ${deletion.id}, which deletes them from collection events, has not finished. ${STOPPED_EVENTS}, before you run the command again, finish that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts: the copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If the command was already run again before the delete finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES}`;
 
-describe('MongoMigrationRunner, a stop after a copy that ends in $out', async () => {
+describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
   it('says to finish the delete on the source when the apply stops between the copy and the delete', async () => {
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(badValue);
@@ -131,7 +131,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
   });
 
   it('adds the advice to a structured error that an operation after the copy throws', async () => {
-    const writingCheck = await dataTransform('fill name', {
+    const writingCheck = dataTransform('fill name', {
       check: { source: () => rawAggregate('events', [{ $out: 'elsewhere' }]) },
       run: () => makeRunPlan(),
     });
@@ -180,7 +180,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
 
   it('pairs each of two copies from one source with the delete that has its filter', async () => {
     const other = { name: { $exists: true } };
-    const readingsCopy = await dataTransform('move Reading to readings', {
+    const readingsCopy = dataTransform('move Reading to readings', {
       run: () =>
         rawAggregate('readings', [
           { $unionWith: { coll: 'events', pipeline: [{ $match: other }] } },
@@ -203,7 +203,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
 
   it('names each unfinished delete of a copy with one $unionWith stage for each group of models', async () => {
     const sample = { kind: 'sample' };
-    const groupsCopy = await dataTransform('move Measurement and Sample to measurements', {
+    const groupsCopy = dataTransform('move Measurement and Sample to measurements', {
       run: () =>
         rawAggregate('measurements', [
           { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }, { $unset: ['x'] }] } },
@@ -224,7 +224,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
 
   it('names only the delete that has not finished once the delete of the other group has', async () => {
     const sample = { kind: 'sample' };
-    const groupsCopy = await dataTransform('move Measurement and Sample to measurements', {
+    const groupsCopy = dataTransform('move Measurement and Sample to measurements', {
       run: () =>
         rawAggregate('measurements', [
           { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }] } },
@@ -247,7 +247,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
   });
 
   it('pairs a copy whose stages rename the field its filter reads with the delete that has its filter, and leaves an unsure user to settle the collections by hand', async () => {
-    const renamingCopy = await dataTransform('move Measurement to measurements', {
+    const renamingCopy = dataTransform('move Measurement to measurements', {
       run: () =>
         rawAggregate('measurements', [
           {
@@ -296,7 +296,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'a summary $out followed by an unrelated delete',
       operations: [
-        await dataTransform('summarize events', {
+        dataTransform('summarize events', {
           run: () => rawAggregate('events', [{ $group: { _id: '$name' } }, { $out: 'summary' }]),
         }),
         deleteDocuments({ collection: 'events', filter: { stale: true } }),
@@ -306,7 +306,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'an $out that rewrites its own collection',
       operations: [
-        await dataTransform('reshape measurements', {
+        dataTransform('reshape measurements', {
           run: () =>
             rawAggregate('measurements', [{ $set: { unit: 'C' } }, { $out: 'measurements' }]),
         }),
@@ -325,7 +325,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
       shape:
         'a copy whose $unionWith pipeline does not start with $match, followed by the drop of its source',
       operations: [
-        await dataTransform('reshape readings into measurements', {
+        dataTransform('reshape readings into measurements', {
           run: () =>
             rawAggregate('measurements', [
               { $unionWith: { coll: 'readings', pipeline: [{ $set: { unit: 'C' } }] } },
@@ -339,7 +339,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'a copy whose $out writes into another database',
       operations: [
-        await dataTransform('move Measurement to archive', {
+        dataTransform('move Measurement to archive', {
           run: () =>
             rawAggregate('measurements', [
               { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }] } },
@@ -353,7 +353,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'a copy of two groups whose second group has no delete',
       operations: [
-        await dataTransform('move Measurement and Sample to measurements', {
+        dataTransform('move Measurement and Sample to measurements', {
           run: () =>
             rawAggregate('measurements', [
               { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }] } },
@@ -368,7 +368,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'a copy whose $unionWith pipeline can drop documents its $match selects',
       operations: [
-        await dataTransform('move one Measurement to measurements', {
+        dataTransform('move one Measurement to measurements', {
           run: () =>
             rawAggregate('measurements', [
               { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }, { $limit: 1 }] } },
@@ -382,7 +382,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     {
       shape: 'a copy with an after-check, which a run skips when it holds',
       operations: [
-        await dataTransform('move Measurement to measurements', {
+        dataTransform('move Measurement to measurements', {
           check: {
             source: () => rawAggregate('events', [{ $match: FILTER }, { $limit: 1 }]),
           },
@@ -451,7 +451,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
 
   it('counts the documents each filter of the copy selects', async () => {
     const sample = { kind: 'sample' };
-    const groupsCopy = await dataTransform('move Measurement and Sample to measurements', {
+    const groupsCopy = dataTransform('move Measurement and Sample to measurements', {
       run: () =>
         rawAggregate('measurements', [
           { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }] } },
@@ -626,7 +626,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
   it.each([
     {
       shape: 'an $out copy with a stage the planner does not write after its $match',
-      copy: await dataTransform('move one Measurement to measurements', {
+      copy: dataTransform('move one Measurement to measurements', {
         run: () =>
           rawAggregate('measurements', [
             { $unionWith: { coll: 'events', pipeline: [{ $match: FILTER }, { $limit: 100 }] } },
@@ -638,7 +638,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     },
     {
       shape: 'a $merge copy with options the planner does not write',
-      copy: await dataTransform('move Member to members', {
+      copy: dataTransform('move Member to members', {
         run: () =>
           rawAggregate('events', [
             { $match: FILTER },
@@ -650,7 +650,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
     },
     {
       shape: 'a $merge copy that sets _id',
-      copy: await dataTransform('move Member to members', {
+      copy: dataTransform('move Member to members', {
         run: () =>
           rawAggregate('events', [
             { $match: FILTER },
@@ -688,7 +688,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
   ])(
     'says a re-run copies again unless the check of a copy the runner does not recognise shows it ran, $when',
     async ({ executionChecks, rerun }) => {
-      const copy = await dataTransform('move Member to members', {
+      const copy = dataTransform('move Member to members', {
         check: { source: () => rawAggregate('members', [{ $match: FILTER }, { $limit: 1 }]) },
         run: () =>
           rawAggregate('events', [
@@ -727,7 +727,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', async ()
   ])(
     'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
     async ({ pipeline, options }) => {
-      const copy = await dataTransform('move Member to members', {
+      const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
       });
       const harness = makeHarness();

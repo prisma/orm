@@ -15,6 +15,7 @@ import {
   mongoInt64NumberCodec,
   mongoObjectIdCodec,
   mongoStringCodec,
+  mongoUuidCodec,
   mongoVectorCodec,
 } from '../src/core/codecs';
 
@@ -137,6 +138,18 @@ const cases: readonly StoredFormCase[] = [
     codec: mongoBinaryCodec,
     reads: [['AAEC', new Uint8Array([0, 1, 2])]],
     rejects: ['not base64!', 12, null],
+  },
+  {
+    codec: mongoUuidCodec,
+    reads: [['a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11']],
+    rejects: [
+      'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11',
+      'a0eebc999c0b4ef8bb6d6bb9bd380a11',
+      '{a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11}',
+      'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1',
+      1,
+      null,
+    ],
   },
   {
     codec: mongoBsonCodec,

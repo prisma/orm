@@ -209,28 +209,38 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    const { refusals, otherVariant } = this;
-    const statementFor = (ast: SelectAst, chunk: readonly StorageRow[]) =>
-      this.#statementFor(ast, chunk);
-    const rowsOf = async (ast: SelectAst) => {
-      const rows: StorageRow[] = [];
-      for (const chunk of chunks) {
-        rows.push(...(await run.query(statementFor(ast, chunk)).toArray()));
+    return new AsyncIterableResult(this.#checkedRows(chunks, keys.length, run));
+  }
+
+  async *#checkedRows(
+    chunks: readonly (readonly StorageRow[])[],
+    written: number,
+    run: Run,
+  ): AsyncGenerator<StorageRow, void, unknown> {
+    const { ast, refusals, otherVariant } = this;
+    const found = await this.#rowsOf(ast, chunks, run);
+    if (found.length < written) {
+      if (
+        otherVariant !== undefined &&
+        (await this.#rowsOf(otherVariant.ast, chunks, run)).length < written
+      ) {
+        throw otherVariant.refusal();
       }
-      return rows;
-    };
-    const { ast } = this;
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      const found = await rowsOf(ast);
-      if (found.length < keys.length) {
-        if (otherVariant !== undefined && (await rowsOf(otherVariant.ast)).length < keys.length) {
-          throw otherVariant.refusal();
-        }
-        throw refusals.outside(keys.length - found.length, keys.length);
-      }
-      yield* found;
-    };
-    return new AsyncIterableResult(generator());
+      throw refusals.outside(written - found.length, written);
+    }
+    yield* found;
+  }
+
+  async #rowsOf(
+    ast: SelectAst,
+    chunks: readonly (readonly StorageRow[])[],
+    run: Run,
+  ): Promise<readonly StorageRow[]> {
+    const rows: StorageRow[] = [];
+    for (const chunk of chunks) {
+      rows.push(...(await run.query(this.#statementFor(ast, chunk)).toArray()));
+    }
+    return rows;
   }
 
   #statementFor(ast: SelectAst, keys: readonly StorageRow[]): SelectAst {

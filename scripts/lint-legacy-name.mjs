@@ -87,12 +87,11 @@ const ALLOWED = [
       ) || /\/migrations\/(?:snapshots|app)\//.test(relPath),
   },
   {
-    why: 'a link pinned to something in the old repository — a pull request, issue, commit or release by number, or a file at a released tag — a Linear ticket whose URL carries a generated slug, or a link to an ADR whose filename carries the old name. Each names a thing that exists there and only there, so repointing would send the reader somewhere else entirely',
+    why: 'a link pinned to something in the old repository — a pull request, issue, commit or release by number, or a file at a released tag — or a Linear ticket whose URL carries a generated slug. Each names a thing that exists there and only there, so repointing would send the reader somewhere else entirely',
     matches: (relPath, line, before, after) =>
       (/prisma\/$/.test(before) &&
         /^\/(?:pull|issues|commit|compare|releases|blob\/v[\d.]|tree\/v[\d.])\b/.test(after)) ||
-      /linear\.app\/[^\s)]*$/.test(before) ||
-      /adrs\/ADR(?:%20| )\d+(?:%20| )-(?:%20| )$/.test(before),
+      /linear\.app\/[^\s)]*$/.test(before),
   },
   {
     why: 'the Prisma 8 skill’s description naming its former name once, so an agent matches a user who still says it',

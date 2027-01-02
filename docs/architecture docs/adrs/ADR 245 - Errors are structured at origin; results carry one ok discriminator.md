@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Errors are structured at origin; results carry one ok discriminator"
+description: "The code that detects a failure builds the whole error, with its own code, cause and next actions. No default or catch-all code exists: an error that nobody named is a bug. Consumers branch on `code` only. Every operation returns a `Result` with `ok`, and no other field says whether it succeeded. A check may say what it found in `outcome`. Special errors extend the one base class."
+x-belongs-to: "/design/subjects/errors.md"
+---
+
 # ADR 245 — Errors are structured at origin; results carry one ok discriminator
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Errors](../../design/subjects/errors.md). <!-- recall -->
 
 Status: **Accepted**. Amended 2026-12-15 to say how rule 3 meets prisma/prisma-cli's [ADR 0008 — What a script may depend on](https://github.com/prisma/prisma-cli/blob/main/docs/architecture/adrs/0008-what-scripts-may-depend-on.md); see [Amendment: a check's `outcome` is a finding](#amendment-a-checks-outcome-is-a-finding).
 

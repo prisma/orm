@@ -89,6 +89,73 @@ export function fieldOf(
   );
 }
 
+interface Field {
+  readonly accessor: Expression<ScopeField>;
+  readonly column: AnyExpression;
+  readonly codec: CodecRef | undefined;
+  readonly nullable: boolean;
+  readonly context: ExecutionContext;
+  readonly place: ComparisonPlace;
+}
+
+/** A method that the fields of one codec have. `of` makes it for a field and leaves the work to its call, because a query makes a field with every method and calls one. */
+interface FieldMember {
+  readonly name: string;
+  readonly of: (field: Field) => (...args: never[]) => unknown;
+}
+
+const fieldMembers = new WeakMap<ExecutionContext, Map<string, readonly FieldMember[]>>();
+
+function fieldMembersOf(context: ExecutionContext, codecId: string): readonly FieldMember[] {
+  let byCodecId = fieldMembers.get(context);
+  if (byCodecId === undefined) {
+    byCodecId = new Map();
+    fieldMembers.set(context, byCodecId);
+  }
+  let members = byCodecId.get(codecId);
+  if (members === undefined) {
+    members = [
+      ...comparisonMembers(codecTraits(context, codecId)),
+      ...extensionMembers(context, codecId),
+    ];
+    byCodecId.set(codecId, members);
+  }
+  return members;
+}
+
+function comparisonMembers(traits: readonly string[]): readonly FieldMember[] {
+  return Object.entries(COMPARISON_METHODS_META)
+    .filter(([, meta]) => meta.traits.every((trait) => traits.includes(trait)))
+    .map(([name, meta]) => {
+      const methodOf = ({ column, codec, place }: Field) =>
+        operandChecked(name, meta.create(column, codec), place);
+      const nullability = conditionNullability[name];
+      return {
+        name,
+        of:
+          nullability === undefined
+            ? methodOf
+            : (field) =>
+                (...args: unknown[]) =>
+                  conditionMethod(
+                    methodOf(field),
+                    nullability,
+                    field.nullable,
+                    field.context,
+                    field.place,
+                  )(...args),
+      };
+    });
+}
+
+function extensionMembers(context: ExecutionContext, codecId: string): readonly FieldMember[] {
+  return [...(context.queryOperations.byCodecId.get(codecId) ?? [])].map(([name, entry]) => ({
+    name,
+    of: ({ accessor, place }) =>
+      createExtensionMethodFactory(accessor, name, entry, context, place),
+  }));
+}
+
 export function createScalarFieldAccessor(
   column: AnyExpression,
   codecId: string,
@@ -97,32 +164,15 @@ export function createScalarFieldAccessor(
   context: ExecutionContext,
   place: ComparisonPlace,
 ): ScalarField {
-  const traits = codecTraits(context, codecId);
-  const comparisonEntries: Array<[string, unknown]> = [];
-  for (const [name, meta] of Object.entries(COMPARISON_METHODS_META)) {
-    if (meta.traits.some((t) => !traits.includes(t))) continue;
-    const method = operandChecked(name, meta.create(column, codec), place);
-    const nullability = conditionNullability[name];
-    comparisonEntries.push([
-      name,
-      nullability === undefined
-        ? method
-        : conditionMethod(method, nullability, nullable, context, place),
-    ]);
-  }
-
   const accessor = blindCast<
     Expression<ScopeField> & Record<string, unknown>,
     'scalar field accessor combines the expression protocol with generated comparison methods'
   >({
     returnType: { codecId, nullable, codec },
     buildAst: () => column,
-    ...Object.fromEntries(comparisonEntries),
   });
-
-  for (const [name, entry] of context.queryOperations.byCodecId.get(codecId) ?? []) {
-    accessor[name] = createExtensionMethodFactory(accessor, name, entry, context, place);
-  }
+  const field: Field = { accessor, column, codec, nullable, context, place };
+  for (const { name, of } of fieldMembersOf(context, codecId)) accessor[name] = of(field);
 
   return blindCast<
     ScalarField,

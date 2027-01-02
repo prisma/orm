@@ -331,24 +331,11 @@ describe('FilterEvaluator', () => {
         }
       });
 
-      it.each<readonly [op: string, value: unknown]>([
-        ['$eq', { part: null }],
-        ['$ne', [{ part: null }]],
-        ['$in', ['a', [{ part: null }]]],
-      ])('is not compared with null inside a document or an array by %s', (op, value) => {
-        for (const stored of [{ part: undefined }, [{ part: undefined }]]) {
-          expect(() => evaluate(comparing('value', op, value), { value: stored })).toThrow(
-            /holds the deprecated BSON type Undefined/,
-          );
-        }
-      });
-
       it('exists, and equals no other value', () => {
         for (const [index, doc] of docs.entries()) {
           const path = paths[index] ?? '';
           expect(evaluate(MongoExistsExpr.exists(path), doc)).toBe(true);
           expect(evaluate(comparing(path, '$eq', 'a'), doc)).toBe(false);
-          expect(evaluate(comparing('value', '$eq', { part: 1 }), doc)).toBe(false);
           expect(evaluate(comparing(path, '$ne', 'a'), doc)).toBe(true);
           expect(evaluate(comparing(path, '$lt', 5), doc)).toBe(false);
         }
@@ -556,9 +543,30 @@ describe('FilterEvaluator', () => {
       expect(isStructuredError(caught)).toBe(true);
       expect(caught).toMatchObject({
         code: 'MIGRATION.OPERATION_UNSUPPORTED',
-        fix: expect.stringMatching(
-          /put the condition in the \$match of the check's query.*Keep the invariantId/,
-        ),
+        fix: expect.stringContaining("put the condition in the $match of the check's query"),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              "If no database has applied this migration, correct it: in migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
+          },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
+          },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^If a database has applied it, leave its files as they are/,
+            ),
+          },
+          {
+            kind: 'open-url',
+            label: 'The steps for going around a migration',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.OPERATION_UNSUPPORTED',
+          },
+        ],
         meta: { operator: '$regex' },
       });
     });

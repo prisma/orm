@@ -1,6 +1,7 @@
 import {
   type AnyExpression,
   type JoinAst,
+  type ProjectionItem,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
@@ -34,6 +35,7 @@ import type { JunctionWrite } from './junction-write';
 import { PayloadData } from './payload-data';
 import type { Requires } from './requires';
 import { Rows } from './rows';
+import { writeReadBackBy } from './skipped-steps';
 import { Update } from './update';
 
 export interface Model {
@@ -99,9 +101,8 @@ export function addInsert(
     owner,
     junction,
   );
-  return graph.add(inserted, {
+  return graph.addInsert(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
-    state: graph.stateEdgesFor(inserted),
     requires: [...requires],
   });
 }
@@ -157,12 +158,12 @@ export function updateRows(
   const { graph, context } = b;
   const update = new Update(updateAst(context.contract, model.tables, values, where), owner);
   const link = links.map(linkEdge);
-  const updated = graph.add(update, {
+  const inputs = {
     filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
     link,
     payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
-    state: graph.stateEdgesFor(update, link),
-  });
+  };
+  const updated = graph.addUpdate(update, inputs);
   afterWrite?.(updated);
   return readBackRows(b, model, updated, { returns, shape, by: 'filter', owner });
 }
@@ -179,6 +180,17 @@ export function deleteRows(
     link,
     state: graph.stateEdgesFor(deleted, link),
   });
+}
+
+/** Deletes the rows that match `where` and returns `returned` of each. */
+export function deleteRowsReturning(
+  { graph, context }: Builder,
+  tables: CollectionTables,
+  where: AnyExpression | undefined,
+  returned: readonly ProjectionItem[],
+): NodeId {
+  const deleted = new Delete(deleteAst(context.contract, tables, where).withReturning(returned));
+  return graph.add(deleted, { filter: [], link: [], state: graph.stateEdgesFor(deleted) });
 }
 
 function linkEdge({ from, columns, junction, joins, targets }: JunctionFilter): JunctionFilterData {
@@ -223,20 +235,34 @@ export function readBack(
   const perRelation = loadsIncludesPerRelation(contract, shape.includes);
   const includes = perRelation ? [] : shape.includes;
   const variantJoins = variantValue === undefined ? variants.size > 0 : variants.has(variantValue);
-  const ast =
-    includes.length === 0 && !variantJoins
-      ? SelectAst.from(root.tableSource(contract)).withProjection(
-          returningProjection(contract, model.modelName, root, selectedFields),
-        )
-      : selectAstOf(
-          context,
-          model,
-          { ...emptyState(model.tables), selectedFields, includes, variantValue },
-          'selection',
-        );
+  const readsTableOnly = includes.length === 0 && !variantJoins;
   const mappings = projectTableColumns(contract, root, keyColumns).map(
     (column): ColumnMapping => [column, column],
   );
+  const write = readsTableOnly
+    ? writeReadBackBy(graph, contract, {
+        table: root.tableSource(contract),
+        columns: mappings,
+        write: written,
+      })
+    : undefined;
+  if (write !== undefined) {
+    graph.replace(
+      written,
+      write.withReturning(returningProjection(contract, model.modelName, root, selectedFields)),
+    );
+    return perRelation ? addIncludeNodes(b, written, model, shape.includes) : written;
+  }
+  const ast = readsTableOnly
+    ? SelectAst.from(root.tableSource(contract)).withProjection(
+        returningProjection(contract, model.modelName, root, selectedFields),
+      )
+    : selectAstOf(
+        context,
+        model,
+        { ...emptyState(model.tables), selectedFields, includes, variantValue },
+        'selection',
+      );
   const found =
     by === 'filter'
       ? findRows(b, ast, { filter: [new FilterData(written, mappings)], requires: [] })

@@ -45,7 +45,6 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./raw-command": "./dist/raw-command.mjs",
-    "./test": "./dist/test.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

@@ -61,6 +61,7 @@
     "@repo/tsdown": "workspace:8.0.1",
     "@types/pg": "catalog:",
     "pg": "catalog:",
+    "pg-mem": "^3.0.5",
     "temporal-polyfill": "^1.0.8",
     "tsdown": "catalog:",
     "typescript": "catalog:",

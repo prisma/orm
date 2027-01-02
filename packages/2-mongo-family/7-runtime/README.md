@@ -68,9 +68,9 @@ Before it composes anything, `createMongoExecutionContext` checks the contract a
 - `runDriver(exec)` — dispatches the wire command to the Mongo driver via `driver.execute(exec.command)`.
 - `close()` — closes the underlying driver.
 
-`MongoRuntimeImpl` extends `RuntimeCore` but **overrides `query`** so that after `runQueryWithMiddleware` yields a raw driver row, the runtime can **`decodeMongoRow`** when the lowered plan carries `resultShape`, then yield the decoded row. `lower(plan)` copies `resultShape` from the query plan onto `MongoExecutionPlan`. Middleware `onRow` still sees the raw driver row (decode happens after the middleware loop for that row, before the consumer receives the value).
+`MongoRuntimeImpl` **overrides `query` and `execute`**. `query` reads its rows through the framework's `StatementRows`, and `execute` runs through `executeStatement`. Both lower the plan and run the `beforeEncode` hooks and the encoding of the parameters first.
 
-The execution template is: `lower` → `runQueryWithMiddleware` (driver loop + query middleware) → **per-row decode when `exec.resultShape` is set** → yield to consumer.
+A row takes these steps: the driver → the middleware's `onRow` hook, which sees the raw driver row → **`decodeMongoRow`, when the plan has a `resultShape`** → the caller. A row that a middleware supplies in place of the driver goes to the decoding directly. Lowering copies `resultShape` from the query plan onto the `MongoExecutionPlan`.
 
 ```mermaid
 flowchart LR

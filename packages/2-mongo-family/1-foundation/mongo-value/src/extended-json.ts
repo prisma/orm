@@ -19,8 +19,6 @@ import {
   numberForm,
 } from './extended-json-form';
 import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
-import { MongoParamRef } from './param-ref';
-import { isMongoPreparedParamRef } from './prepared-param-ref';
 
 export interface ExtendedJsonWritten {
   /** The value in stored form: the one given when it needed no change. */
@@ -164,12 +162,22 @@ const WRITERS: ReadonlyMap<string, Writer> = new Map<string, Writer>([
   ['MaxKey', () => ({ $maxKey: 1 })],
 ]);
 
+/** Refuses a value that is inside itself, and otherwise notes that what follows is inside it. */
+function enter(value: object, path: string, writing: Writing): void {
+  if (writing.ancestors.has(value)) {
+    refuse(path, 'a circular reference', 'write a document that does not contain itself');
+  }
+  writing.ancestors.add(value);
+}
+
 function writeCode(value: object, path: string, writing: Writing): object {
   const code = textMember(value, 'code', path);
   const scope: unknown = Reflect.get(value, 'scope');
-  return scope === undefined || scope === null
-    ? { $code: code }
-    : { $code: code, $scope: write(scope, child(path, '$scope'), writing) };
+  if (scope === undefined || scope === null) return { $code: code };
+  enter(value, path, writing);
+  const written = write(scope, child(path, '$scope'), writing);
+  writing.ancestors.delete(value);
+  return { $code: code, $scope: written };
 }
 
 function writeBsonInstance(value: object, tag: string, path: string, writing: Writing): unknown {
@@ -210,16 +218,6 @@ function writeObject(value: object, path: string, writing: Writing): unknown {
   if (value instanceof Date) return writeDate(value, path);
   if (value instanceof RegExp) return writeRegExp(value, path);
   if (value instanceof Uint8Array) return binaryForm(value, 0);
-  if (value instanceof MongoParamRef) {
-    return refuse(
-      path,
-      'a value that waits for the codec of its field (a MongoParamRef)',
-      'write the value as MongoDB stores it instead, such as new ObjectId("…") for an id',
-    );
-  }
-  if (isMongoPreparedParamRef(value)) {
-    return refuse(path, 'a placeholder of a prepared statement', 'write the value itself instead');
-  }
   if (Reflect.get(value, '_isBigNumber') === true) {
     return refuse(path, 'a BigNumber', 'write new Decimal128(value.toFixed()) instead');
   }
@@ -239,10 +237,7 @@ function refuseToJson(value: object, path: string): void {
 
 function writeMembers(value: object, path: string, writing: Writing): unknown {
   refuseToJson(value, path);
-  if (writing.ancestors.has(value)) {
-    return refuse(path, 'a circular reference', 'write a document that does not contain itself');
-  }
-  writing.ancestors.add(value);
+  enter(value, path, writing);
   let changed = false;
   const member = (key: string | number, entry: unknown) => {
     const written = write(entry, child(path, key), writing);

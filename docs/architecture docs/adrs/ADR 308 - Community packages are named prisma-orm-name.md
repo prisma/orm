@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Community packages are named `prisma-orm-<name>`"
+description: "A package for Prisma 8 that somebody else publishes is named `prisma-orm-<name>`, or `@scope/prisma-orm-<name>`, whatever it adds, and lists the keyword `prisma-orm-extension`. The name has no word for the kind of package. Tools find packages by the keyword. The name is only a recommendation, but `prisma orm init --target` refuses an unknown package without the keyword."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 308 — Community packages are named `prisma-orm-<name>`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-23

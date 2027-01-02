@@ -44,7 +44,7 @@ A session that builds a slice in another repository follows that repository's re
 
 ## ADR cadence
 
-Projects that introduce durable architectural decisions (subsystems, patterns, conventions) write ADRs as part of close-out — `drive-close-project` migrates them into `docs/architecture docs/adrs/`. The mandatory-final retro is a natural surface for "did this project produce an ADR-worthy decision?"
+Projects that introduce durable architectural decisions (subsystems, patterns, conventions) write ADRs as part of close-out, and correct the existing ADR in place if they change a decision that has one — `drive-close-project` migrates them into `docs/architecture docs/adrs/`. The mandatory-final retro is a natural surface for "did this project produce an ADR-worthy decision?"
 
 A decision record states rules. A question that is still open is settled before the record goes to the operator, not left in its text. (Added 2026-11-24, external-target-integration: a draft record said two points would be "settled when the code is read".)
 

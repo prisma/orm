@@ -152,7 +152,7 @@ describe('a query in ops.json', () => {
 
   async function sentFromOpsJson(command: AnyMongoCommand) {
     const query = () => ({ collection: 'c', command, meta });
-    const operation = await dataTransform('t', { check: { source: query }, run: query });
+    const operation = dataTransform('t', { check: { source: query }, run: query });
     const [read] = deserializeMongoOps(JSON.parse(JSON.stringify([operation])));
     if (read === undefined || !('run' in read)) throw new Error('expected a data transform');
     const [plan] = read.run;
@@ -191,7 +191,7 @@ describe('a query in ops.json', () => {
   it('stores upsert only for a query that has it, so an update without it applies with 8.0.1', async () => {
     const stored = async (upsert: boolean) => {
       const command = new UpdateManyCommand('c', open, { $set: { at } }, upsert);
-      const { run } = await dataTransform('t', {
+      const { run } = dataTransform('t', {
         run: () => ({ collection: 'c', command, meta }),
       });
       return JSON.parse(JSON.stringify(run[0]?.command));
@@ -206,7 +206,7 @@ describe('a query in ops.json', () => {
         late: MongoAggOperator.of('$gt', [MongoAggFieldRef.of('at'), literal]),
       }),
     ]);
-    const operation = await dataTransform('t', { run: () => ({ collection: 'c', command, meta }) });
+    const operation = dataTransform('t', { run: () => ({ collection: 'c', command, meta }) });
     expect(JSON.parse(JSON.stringify(operation.run))).toEqual([
       {
         collection: 'c',

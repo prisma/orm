@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// One-to-many, @ignore on the side that holds the key
+model KeyManyOwner {
+  id     Int            @id @map("_id")
+  things KeyManyThing[]
+}
+
+model KeyManyThing {
+  id      Int           @id @map("_id")
+  ownerId Int?
+  owner   KeyManyOwner? @relation(fields: [ownerId], references: [id]) @ignore
+}
+
+// One-to-many, @ignore on the list
+model ListManyOwner {
+  id     Int             @id @map("_id")
+  things ListManyThing[] @ignore
+}
+
+model ListManyThing {
+  id      Int            @id @map("_id")
+  ownerId Int?
+  owner   ListManyOwner? @relation(fields: [ownerId], references: [id])
+}
+
+// One-to-one, @ignore on the side that holds the key
+model KeyOneOwner {
+  id    Int          @id @map("_id")
+  thing KeyOneThing?
+}
+
+model KeyOneThing {
+  id      Int          @id @map("_id")
+  ownerId Int?         @unique
+  owner   KeyOneOwner? @relation(fields: [ownerId], references: [id]) @ignore
+}
+
+// One-to-one, @ignore on the side without the key
+model BackOneOwner {
+  id    Int           @id @map("_id")
+  thing BackOneThing? @ignore
+}
+
+model BackOneThing {
+  id      Int           @id @map("_id")
+  ownerId Int?          @unique
+  owner   BackOneOwner? @relation(fields: [ownerId], references: [id])
+}
+
+// Two relations between the same models, one of them with an ignored side
+model Person {
+  id       Int      @id @map("_id")
+  written  Letter[] @relation("author")
+  received Letter[] @relation("reader")
+}
+
+model Letter {
+  id       Int     @id @map("_id")
+  authorId Int?
+  readerId Int?
+  author   Person? @relation("author", fields: [authorId], references: [id]) @ignore
+  reader   Person? @relation("reader", fields: [readerId], references: [id])
+}
+
+// A required key, whose relation is ignored on the key's side
+model RequiredOwner {
+  id     Int             @id @map("_id")
+  things RequiredThing[]
+}
+
+model RequiredThing {
+  id      Int           @id @map("_id")
+  ownerId Int
+  owner   RequiredOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict) @ignore
+}

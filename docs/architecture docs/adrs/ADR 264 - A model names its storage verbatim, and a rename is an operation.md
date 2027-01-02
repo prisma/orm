@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A model names its storage verbatim, and a rename is an operation"
+description: "A model names its table or MongoDB collection exactly as the model is written, and another name is always stated with `@@map`. Changing a storage name renames the storage. If a model keeps its name and only `@@map` changes, the planner does this by itself (ADR 324). A renamed model is stated with `--rename`. The planner never infers a rename from two tables that look alike."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 264 — A model names its storage verbatim, and a rename is an operation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Decision
 

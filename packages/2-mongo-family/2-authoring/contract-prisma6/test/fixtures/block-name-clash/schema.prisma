@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model client {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+}
+
+model Order {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  state    db
+  clientId String  @db.ObjectId
+  client   client? @relation(fields: [clientId], references: [id])
+
+  @@index([state])
+}
+
+enum db {
+  OPEN
+}

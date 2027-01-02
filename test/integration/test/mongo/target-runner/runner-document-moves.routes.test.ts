@@ -69,7 +69,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
       { clerk: { $exists: true } },
     ];
     const operations = [
-      ...(await pastedOperations(route, filters)),
+      ...pastedOperations(route, filters),
       ...(await plannedOperations(from, to)),
     ];
     const result = await runOperations(operations, from, to, { policy });
@@ -119,7 +119,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
     await db().collection('guests').insertOne({ visitor: 'Vic' });
     await initSignature(from);
     const moves = [
-      await dataTransform('move A to members', {
+      dataTransform('move A to members', {
         run: () =>
           rawAggregate('users', [
             { $match: { a: { $exists: true } } },
@@ -127,7 +127,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
           ]),
       }),
       deleteDocuments({ collection: 'users', filter: { a: { $exists: true } } }),
-      await dataTransform('move B to guests', {
+      dataTransform('move B to guests', {
         run: () =>
           rawAggregate('users', [
             { $match: { b: { $exists: true } } },
@@ -196,7 +196,7 @@ describe('a plan whose moves are pasted from a route, as the route prints them',
     const created = planned.filter(({ label }) => label.startsWith('Create collection')).length;
     const operations = [
       ...planned.slice(0, created),
-      ...(await pastedOperations(route, filters)),
+      ...pastedOperations(route, filters),
       ...planned.slice(created),
     ];
     const result = await runOperations(operations, from, to, { policy });

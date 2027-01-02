@@ -1,0 +1,79 @@
+// Report code that keeps the memory of a finished query in use, in most packages
+// that run for every SQL query:
+//
+// - getters and setters in object literals;
+// - getters and setters written inline in a descriptor passed to
+//   `Object.defineProperty`, `Object.defineProperties`, `Object.create` or
+//   `Reflect.defineProperty` inside a function;
+// - generator functions written inside a function or as a class field's value,
+//   which are created again each time;
+// - functions assigned straight to a property inside a function, such as
+//   `query.callback = () => {}`, also when parentheses, `satisfies` or `as`
+//   stand around the function.
+//
+// docs/reference/freeing-query-memory.md explains why this matters, what
+// to write instead, and which other causes only the memory test catches.
+//
+// Not reported: a descriptor stored in a variable first, a getter function
+// created during the call and passed by name, and a class declared inside a
+// function.
+//
+// An object made once per client or contract may do any of these. Name it with
+// `// biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>`.
+//
+// `$filename` is biome's built-in current-file path, matched in full.
+language js
+
+or {
+  JsGetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: If this object is created for each query, its getter keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Use a plain property, a getter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL packages. If the object is created only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  JsSetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: If this object is created for each query, its setter keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Use a plain property, a setter on a class, or, for an object that is spread, one setter function shared by every object. If the object is created only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  or {
+    JsMethodObjectMember(name=$name),
+    JsPropertyObjectMember(name=$name, value=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+  } as $member where {
+    $name <: r"get|set",
+    or {
+      and {
+        $member <: within JsCallExpression(callee=r"(?:Object|Reflect)\.defineProperty", arguments=JsCallArguments(args=[$_, $_, $descriptor])),
+        $descriptor <: contains $member,
+        not $member <: within JsPropertyObjectMember(name=r"value") until JsCallExpression()
+      },
+      and {
+        $member <: within JsCallExpression(callee=r"Object\.(?:defineProperties|create)", arguments=JsCallArguments(args=[$_, $descriptors])),
+        $descriptors <: contains $member,
+        not $member <: within JsPropertyObjectMember(value=JsObjectExpression(members=some JsPropertyObjectMember(name=r"value", value=contains $member))) until JsCallExpression()
+      }
+    },
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "no-per-call-hidden-class: If this object is created for each query, its getter or setter keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Use a plain property, a getter or setter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL packages. If the object is created only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  or { JsFunctionExpression(), JsFunctionDeclaration(), JsMethodObjectMember() } as $member where {
+    $member <: r"(?s)(?:async\s*)?(?:function\s*)?\*.*",
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression(), JsPropertyClassMember() },
+    $message = "no-per-call-hidden-class: If this generator function is created for each query, it keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Use a generator method on a class, or a module-level generator function. If it is created only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  JsAssignmentExpression(
+    left=or { JsStaticMemberAssignment(), JsComputedMemberAssignment() },
+    right=or {
+      JsArrowFunctionExpression(),
+      JsFunctionExpression(),
+      JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() }),
+      TsSatisfiesExpression(
+        expression=JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+      ),
+      TsAsExpression(
+        expression=JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+      )
+    }
+  ) as $member where {
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "no-per-call-hidden-class: If this function is assigned for each query, it keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Give it a name first, then assign it: const onRow = () => {}; target.onRow = onRow. If it is assigned only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  }
+} where {
+  $filename <: r".*/packages/(?:1-framework/1-core/framework-components|2-sql-family/4-lanes/[^/]+|2-sql-family/5-runtime|3-extensions/(?:sql-orm-client|supabase|middleware-cache)|3-targets/(?:postgres|sqlite|mysql/[^/]+)/(?:2-adapter|3-driver|9-facade))/src/.*",
+  register_diagnostic(span=$member, message=$message, severity="error")
+}

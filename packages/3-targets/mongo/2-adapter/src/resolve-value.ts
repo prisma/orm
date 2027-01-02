@@ -110,8 +110,14 @@ export async function resolveValue(
   const entries = Object.entries(value);
   const all = Promise.all(entries.map(([, val]) => resolveValue(val, codecs, ctx)));
   const resolved = await raceAgainstAbort(all, signal, 'encode');
-  // Not assigned one by one: an assigned `__proto__` key would set the prototype.
-  return Object.fromEntries(entries.map(([key], index) => [key, resolved[index]]));
+  const result: Record<string, unknown> = {};
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry) {
+      result[entry[0]] = resolved[i];
+    }
+  }
+  return result;
 }
 
 /**
@@ -161,8 +167,14 @@ export async function resolveDraftDoc(
   const entries = Object.entries(doc);
   const all = Promise.all(entries.map(([, val]) => resolveDraftSlot(val, codecs, ctx)));
   const resolved = await raceAgainstAbort(all, ctx.signal, 'encode');
-  // Not assigned one by one: an assigned `__proto__` key would set the prototype.
-  return Object.fromEntries(entries.map(([key], index) => [key, resolved[index]]));
+  const result: Record<string, unknown> = {};
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry) {
+      result[entry[0]] = resolved[i];
+    }
+  }
+  return result;
 }
 
 function bindOnAdhocError(placeholder: MongoPreparedParamRef): Error {
@@ -178,7 +190,7 @@ function paramRefLabel(ref: MongoParamRef, codecId: string): string {
 }
 
 /**
- * Every encode failure names the parameter, or the field and collection when the ORM supplied them. A codec's own `RUNTIME.ENCODE_FAILED` keeps its code and details, with the label added; any other structured envelope and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.ENCODE_FAILED` envelope. The original error is the `cause`.
+ * Every encode failure names the parameter, or the field and collection when the ORM supplied them. A codec's own `RUNTIME.ENCODE_FAILED` keeps its code, details and next actions, with the label added; any other structured envelope and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.ENCODE_FAILED` envelope. The original error is the `cause`.
  */
 function wrapEncodeFailure(error: unknown, ref: MongoParamRef, codecId: string): never {
   if (isInvariantError(error)) throw error;
@@ -198,5 +210,8 @@ function wrapEncodeFailure(error: unknown, ref: MongoParamRef, codecId: string):
     { ...codecDetails, label, ...ifDefined('collection', ref.collection), codec: codecId },
   );
   wrapped.cause = error;
-  throw wrapped;
+  throw Object.assign(
+    wrapped,
+    ifDefined('nextActions', isStructuredError(error) ? error.nextActions : undefined),
+  );
 }

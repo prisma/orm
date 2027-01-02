@@ -1,9 +1,13 @@
+import { encodeBsonValues } from '@internal/family-mongo/migration';
 import {
   type AnyMongoMigrationOperation,
+  ListIndexesCommand,
   MongoExistsExpr,
+  type MongoFilterExpr,
+  MongoNotExpr,
 } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
-import { MinKey, MongoServerError } from 'mongodb';
+import { Binary, MinKey, MongoServerError, ObjectId, Timestamp } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   castField,
@@ -37,8 +41,8 @@ const execute = (
 ) =>
   executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
-describe('MongoMigrationRunner, a stop after a copy, which has no check', async () => {
-  const copy = await dataTransform('move User to posts', {
+describe('MongoMigrationRunner, a stop after a copy, which has no check', () => {
+  const copy = dataTransform('move User to posts', {
     run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'posts' } }]),
   });
 
@@ -186,7 +190,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', async 
     {
       stop: "documents a data transform's update did not change",
       responses: [[{ _id: 1 }], ...stillMatching],
-      operation: await dataTransform('fix status', {
+      operation: dataTransform('fix status', {
         check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
         run: () => makeRunPlan(),
       }),
@@ -210,13 +214,13 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', async 
     {
       stop: "a data transform's update that meets a value it cannot convert",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure')),
-      operation: await dataTransform('backfill-status', { run: () => makeRunPlan() }),
+      operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
       says: "Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
     },
     {
       stop: "any other failure of a data transform's update",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(2, 'BadValue')),
-      operation: await dataTransform('backfill-status', { run: () => makeRunPlan() }),
+      operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
       says: 'Then run the command again.',
     },
   ])(
@@ -257,12 +261,12 @@ describe("MongoMigrationRunner, a data transform's failure in an extension's mig
       [{ documents: 1, documentId: 3 }],
     ])
       stillMatching.driver.queueResponse(rows);
-    const update = await dataTransform('backfill-status', { run: () => makeRunPlan() });
-    const copy = await dataTransform('move User to posts', {
+    const update = dataTransform('backfill-status', { run: () => makeRunPlan() });
+    const copy = dataTransform('move User to posts', {
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'posts' } }]),
     });
-    const checked = await dataTransform('fix status', {
+    const checked = dataTransform('fix status', {
       check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
       run: () => makeRunPlan(),
     });
@@ -326,7 +330,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse([]);
 
       const result = await execute(harness, [
-        await dataTransform('backfill-status', { run: () => makeRunPlan() }),
+        dataTransform('backfill-status', { run: () => makeRunPlan() }),
       ]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(why);
@@ -348,7 +352,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse([{ _id: 1 }]);
       harness.driver.queueResponse([{ _id: 1 }]);
 
-      const result = await execute(harness, [await withCheck({ status: { $exists: false } })]);
+      const result = await execute(harness, [withCheck({ status: { $exists: false } })]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(why);
     },
@@ -362,7 +366,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     const runFilter = { status: { $exists: false } };
 
     const result = await execute(harness, [
-      await dataTransform('count-attempts', {
+      dataTransform('count-attempts', {
         check: {
           source: () => rawAggregate(RUN_COLLECTION, [{ $match: runFilter }, { $limit: 1 }]),
         },
@@ -381,7 +385,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 1 }]);
 
-    const result = await execute(harness, [await withCheck({ status: null })]);
+    const result = await execute(harness, [withCheck({ status: null })]);
 
     expect(failureFields(result.assertNotOk()).why).toBe(otherWhy(mayRunOverChanged, skipped));
   });
@@ -438,7 +442,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse(rows);
 
       const result = await execute(harness, [
-        await dataTransform('backfill-status', { check, run: () => makeRunPlan() }),
+        dataTransform('backfill-status', { check, run: () => makeRunPlan() }),
       ]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(otherWhy(mayRunOverChanged, skipped));
@@ -446,23 +450,97 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
   );
 });
 
-it('names the operation whose check compares in a way the evaluator does not support', async () => {
-  const harness = makeHarness();
-  harness.driver.queueResponse([{ _id: 1, at: null }]);
-  const operation = await dataTransform('fill at', {
-    check: {
-      source: () => rawAggregate('posts', []),
-      filter: MongoFieldFilter.of('at', '$gt', new MinKey() as never),
-    },
+describe('a check that compares in a way the evaluator does not support', () => {
+  const refused = MongoFieldFilter.of('at', '$gt', new MinKey() as never);
+  const fillAt = dataTransform('fill at', {
+    check: { source: () => rawAggregate('posts', []), filter: refused },
     run: () => rawUpdateMany('posts', {}, { $set: { at: 1 } }),
   });
+  const withIndexCheck = (filter: MongoFilterExpr) =>
+    encodeBsonValues({
+      ...createIndex('posts', [{ field: 'at', direction: 1 }]),
+      precheck: [
+        {
+          description: 'no such index',
+          source: new ListIndexesCommand('posts'),
+          filter,
+          expect: 'notExists' as const,
+        },
+      ],
+      postcheck: [],
+    });
+  const harnessWithIndex = () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = [{ name: 'other', key: { b: 1 } }];
+    return harness;
+  };
 
-  await expect(execute(harness, [operation])).rejects.toMatchObject({
-    code: 'MIGRATION.OPERATION_UNSUPPORTED',
-    message: expect.stringMatching(
-      /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
+  it('names the operation, and says to let MongoDB compare in the query of the check', async () => {
+    const harness = makeHarness();
+    harness.driver.queueResponse([{ _id: 1, at: null }]);
+
+    await expect(execute(harness, [fillAt])).rejects.toMatchObject({
+      code: 'MIGRATION.OPERATION_UNSUPPORTED',
+      message: expect.stringMatching(
+        /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
+      ),
+      fix: expect.stringContaining("in the $match of the check's query"),
+      nextActions: [
+        { kind: 'edit-file' },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
+      meta: { operator: expect.stringMatching(/^\$gt with/) },
+    });
+  });
+
+  it('says which comparisons a check on a list of indexes can make', async () => {
+    const run = execute(harnessWithIndex(), [withIndexCheck(refused)]);
+
+    await expect(run).rejects.toMatchObject({
+      fix: expect.not.stringContaining('$match'),
+      nextActions: [
+        { kind: 'edit-file', label: expect.stringContaining('$exists, $eq, $ne or $in') },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
+    });
+  });
+
+  it.each([
+    MongoExistsExpr.exists('at'),
+    MongoFieldFilter.of('at', '$eq', 1),
+    new MongoNotExpr(MongoFieldFilter.of('at', '$ne', 1)),
+    MongoFieldFilter.of('at', '$in', [1, 2]),
+    ...(['$gt', '$gte', '$lt', '$lte'] as const).flatMap((op) =>
+      [1, 'a', true, new Date(0), new ObjectId(), new Timestamp({ t: 1, i: 1 }), new Binary()].map(
+        (value) => MongoFieldFilter.of('at', op, value as never),
+      ),
     ),
-    fix: expect.stringContaining("in the $match of the check's query"),
-    meta: { operationId: 'data_transform.fill at' },
+  ])('makes the comparison it advises there: %j', async (filter) => {
+    const result = await execute(harnessWithIndex(), [withIndexCheck(filter)]);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it('names no migration.ts for a migration that an extension ships', async () => {
+    const harness = makeHarness();
+    harness.driver.queueResponse([{ _id: 1, at: null }]);
+    const run = executeFromMigrationDirectory(harness, [fillAt], {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
+
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining('data_transform.fill at'),
+      fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
+      nextActions: [
+        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
+        { label: 'Install that release' },
+        { command: '{bin} contract emit' },
+      ],
+    });
   });
 });

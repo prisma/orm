@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Target-owned Postgres list framing"
+description: "A PostgreSQL array arrives as the server's text. The PostgreSQL target divides it into elements, and the column's codec decodes each, so `text[]` and an enum array are read alike. The driver never parses arrays, and an array that is already parsed is an error at this point. This needs no catalog query and no cast in the query. The driver still writes arrays. Nested arrays aren't supported."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 251 — Target-owned Postgres list framing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted
 

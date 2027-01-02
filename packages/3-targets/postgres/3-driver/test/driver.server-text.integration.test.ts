@@ -33,7 +33,7 @@ const SERVER_TEXT = {
 };
 
 describe.each(['pgClient', 'pgPool'] as const)('%s server text transport', (binding) => {
-  describe.each(['buffered', 'cursor', 'named cursor'] as const)('%s', (mode) => {
+  describe.each(['whole result', 'buffered', 'cursor', 'named cursor'] as const)('%s', (mode) => {
     let close: (() => Promise<void>) | undefined;
 
     afterEach(async () => {

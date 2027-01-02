@@ -1,4 +1,5 @@
-import { bsonScalarKey, documentEntries } from '@internal/mongo-value';
+import { documentEntries } from '@internal/mongo-value';
+import { bsonScalarKey } from '@internal/mongo-value/bson-scalar-key';
 
 /**
  * Key-order-sensitive structural comparison, which compares BSON scalars by value and numbers by their numeric value. For key-order-independent

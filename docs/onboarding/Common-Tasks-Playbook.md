@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Common Tasks Playbook"
+description: "Where to begin with a few recurring tasks: adding an SQL operation, dividing a large package, repairing a forbidden import, and updating the list of a package's public API (`api.txt`) when CI says that it differs from the build. Three of the four tasks only name a plan that isn't in the repository any more."
+x-belongs-to: "/design/overview.md"
+---
+
 # Common Tasks Playbook
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 Add SQL Operation
 - Plan: `.cursor/plans/add-sql-operation.md`

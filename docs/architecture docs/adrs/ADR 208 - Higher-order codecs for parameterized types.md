@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Higher-order codecs for parameterized types"
+description: "Every codec has one descriptor with its ID, traits, parameter schema, and a factory that builds the codec from a column's parameters. So `vector(1536)` gives the same type and behaviour everywhere. The schema can come from any library with Standard Schema. A JSON column with a schema comes from an extension, such as the one for arktype. Lookup by table and column no longer holds (ADR 212)."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 208 — Higher-order codecs for parameterized types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Context
 
@@ -172,7 +181,7 @@ When `contract.json` loads, `sql-runtime` builds a **descriptor map** keyed by `
 
 > **Retrospective (ADR 212).** The original dispatch path used column references (`ParamRef.refs: { table; column }`) and resolved codecs at encode time via `forColumn`. [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md) replaced this with `CodecRef`-based dispatch: every AST node carries `codec: CodecRef` directly, and the runtime resolves via a content-keyed `AstCodecResolver`. The `forCodecId` fallback, `alias-resolver.ts`, codec-id consistency check, `ambiguousCodecIds` set, `parameterizedRepresentatives` map, and `validateParamRefRefs` pass were all deleted. See ADR 212 for the full rationale.
 
-The runtime's **`AstCodecResolver`** wraps `descriptorFor(codecId).factory(typeParams)(ctx)` with content-keyed memoization. The cache key is `${codecId}:${canonicalizeJson(typeParams)}`; non-parameterized codecs key as `${codecId}:undefined` and share one instance. The contract walk pre-populates the cache at context construction time by walking `storage.tables[].columns[]`:
+The runtime's **`AstCodecResolver`** wraps `descriptorFor(codecId).factory(typeParams)(ctx)` with content-keyed memoization. The cache key is `${codecId}:${canonicalizeJson(typeParams)}`; a codec without parameters is looked up by its `codecId` alone, so all its columns share one instance. The contract walk pre-populates the cache at context construction time by walking `storage.tables[].columns[]`:
 
 1. Look up the descriptor by `codecId`.
 2. For typeRef columns, reuse the resolved codec materialized once for the `storage.types` entry; `usedAt` aggregates every column referencing that entry.
@@ -208,7 +217,7 @@ Both problems share a root cause: the type-level facts about a parameterized col
 - **`ColumnTypeDescriptor` grew an authoring-time `type` slot.** The optional `type?: (ctx: CodecInstanceContext) => Codec` field is the price of letting the no-emit resolver read the factory's return type without reaching into the runtime codec registry. The slot is structurally optional, ignored by the IR serializer, and never appears in `contract.json`.
 - **Per-library extensions own JSON-with-schema.** A schema-typed JSON column is not a postgres-adapter concept; it's a per-library concept. The cost is one more import for users who want a typed JSON column; the benefit is that each library ships a lossless pipeline rather than a generic Standard-Schema-driven shape that's lossy for narrowed types.
 - **Heterogeneous-`P` registry boundary.** `descriptorFor(codecId): CodecDescriptor<unknown>` is structurally heterogeneous across codec ids — `P` is `void` for `pg/text@1`, `{ length: number }` for `pg/vector@1`, `{ expression; jsonIr }` for `arktype/json@1`, etc. The registry's interface methods cannot be honestly typed at the registry level without `unknown` at the boundary; consumers narrow per codec id at the call site (where the descriptor's `paramsSchema` validates JSON-sourced params before the factory ever sees them, so the runtime narrow is safe). A typed-dispatch / sealed-visitor refactor would eliminate the boundary widening but is not in scope.
-- ~~**`forCodecId` retained only for non-parameterized codec ids.**~~ **Superseded by [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md).** `forCodecId` is retired. Every AST node carries `codec: CodecRef` directly; the runtime resolves via `resolver.forCodecRef(node.codec)` using a content-keyed cache. The `ParamRef.refs` indirection, `validateParamRefRefs` pass, alias resolver, and codec-id consistency check are all deleted. Non-parameterized codecs key as `${codecId}:undefined` in the same cache; there is no separate fallback path.
+- ~~**`forCodecId` retained only for non-parameterized codec ids.**~~ **Superseded by [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md).** `forCodecId` is retired. Every AST node carries `codec: CodecRef` directly; the runtime resolves via `resolver.forCodecRef(node.codec)` using a content-keyed cache. The `ParamRef.refs` indirection, `validateParamRefRefs` pass, alias resolver, and codec-id consistency check are all deleted. A codec without parameters is looked up by its `codecId` alone, in the same resolver; there is no separate fallback path.
 
 ### Per-library JSON extensions
 
@@ -230,7 +239,7 @@ The postgres adapter retains only the non-parameterized raw-JSON / raw-JSONB cod
 
 The transitional `paramsSchema?` and `init?` fields on the SQL `Codec` extension and the `renderOutputType?` field on the SQL `Codec` and Mongo `MongoCodec` extensions (introduced by [ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md)). All three migrated to `CodecDescriptor`. Pack-author column-descriptor factories (`vector(N)`, `charColumn(N)`, `numericColumn(p, s)`, …) are reshaped to return `ColumnTypeDescriptor & { type?: (ctx) => Codec<…> }` for codecs that need no-emit type-level access — the user-call site (`field.column(vector(1536))`) is unchanged.
 
-The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` instance constructor were the previous canonical author surface; they have been retired in favor of class-based codecs and descriptors (`CodecImpl`, `CodecDescriptorImpl`, per-codec column helpers, `satisfies`) as described above. The earlier ADRs that show `defineCodec({...})` examples ([ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md), [ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md), [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md), [ADR 204](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md), [ADR 205](ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)) are accurate as historical records of those decisions, but the authoring shape they show is no longer current — see the retrospective notes at the top of each.
+The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` instance constructor were the previous canonical author surface; they have been retired in favor of class-based codecs and descriptors (`CodecImpl`, `CodecDescriptorImpl`, per-codec column helpers, `satisfies`) as described above. The earlier ADRs that show `defineCodec({...})` examples ([ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md), [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md), [ADR 204](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md), [ADR 205](ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)) are accurate as historical records of those decisions, but the authoring shape they show is no longer current — see the retrospective notes at the top of each.
 
 ## Resolves
 
@@ -243,8 +252,7 @@ The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` ins
 - [ADR 204 — Single-Path Async Codec Runtime](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). The async codec interface this ADR composes with — `factory(params)(ctx)` returns a `Codec` whose `encode`/`decode` are Promise-returning at the public boundary, and the synthesis bridge wraps existing async codecs without touching their methods.
 - [ADR 206 — Operations as TypeScript functions](ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md). The "function is the signature" precedent applied here.
 - [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md). Supersedes this ADR's `ParamRef.refs`-based dispatch (§ "Trade-offs") with `CodecRef`-based dispatch; dissolves eight runtime heuristics.
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md). Established the pattern of codecs owning their representations.
-- [ADR 171 — Parameterized native types in contracts](ADR%20171%20-%20Parameterized%20native%20types%20in%20contracts.md). Established `typeParams` on storage columns.
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md). Says what a codec owns and what the data type it represents owns, including `typeParams` on storage columns.
 - [ADR 168 — Postgres JSON and JSONB typed columns](ADR%20168%20-%20Postgres%20JSON%20and%20JSONB%20typed%20columns.md). Introduced typed JSON columns with Standard Schema. Per-library extensions (`@internal/extension-arktype-json`) now own the typed JSON column shape.
 - [ADR 202 — Codec trait system](ADR%20202%20-%20Codec%20trait%20system.md). The trait system. The `'json-validator'` trait was a transitional gate for the now-deleted `JsonSchemaValidatorRegistry`; both the trait and the registry were retired — JSON-Schema validation lives uniformly inside the resolved codec's `decode` body.
 

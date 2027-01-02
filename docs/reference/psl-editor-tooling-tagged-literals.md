@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Editor tooling brief: tagged literals"
+description: "What the parser, the language server and the formatter for the Prisma schema language do with tagged literals, such as raw SQL after the tag `sql`: which tags there are and where they are taken, which errors are reported, what is completed and coloured, where the tests are."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # Editor tooling brief: tagged literals
+
+> **This page isn't binding.** It belongs to [Prisma schema language](../design/subjects/data-contract/prisma-schema-language.md), where you find what has been decided. <!-- recall -->
 
 What the PSL editor tools (language server, formatter, highlighting) do for tagged literals such as `` @default(sql`gen_random_uuid()`) `` and `` @@index([id], where: sql`"archived" IS NULL`) ``, and which parts are not done yet.
 

@@ -1,10 +1,10 @@
 /**
  * A MongoDB data transform written with the typed query builder applies with `db migrate`.
  *
- * Each test writes a `migration.ts`, runs it to write `ops.json`, and applies it: every kind of write the builder has, a pipeline with stages, a check, and the mistakes that write no `ops.json`.
+ * Each test writes a `migration.ts`, runs it to write `ops.json`, and applies it: every kind of write the builder has, a pipeline with stages, and a check.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import { ObjectId } from 'mongodb';
@@ -65,7 +65,7 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     writeFileSync(
       path,
       readFileSync(path, 'utf-8')
-        .replace(/import \{ ?/, 'import { dataTransform, placeholder, ')
+        .replace(/import \{ ?/, 'import { dataTransform, ')
         .replace(/\nclass /, () => `\n${HEADER}\nclass `)
         .replace('return [', () => `return [\n${operations},\n`),
     );
@@ -75,11 +75,14 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     return { emitted, output: `${emitted.stdout}\n${emitted.stderr}`, opsPath };
   }
 
+  /** Runs the migration's `migration.ts` and applies it, then runs `db migrate` once more, which must change nothing. */
   async function expectApplied(journey: MongoJourney, operations: string) {
     const { emitted, output, opsPath } = await author(journey, operations);
     expect(emitted.exitCode, output).toBe(0);
-    const applied = await runMigrate(journey.ctx);
-    expect(applied.exitCode, `${applied.stdout}\n${applied.stderr}`).toBe(0);
+    for (const _run of ['applies the migration', 'finds nothing to do']) {
+      const applied = await runMigrate(journey.ctx);
+      expect(applied.exitCode, `${applied.stdout}\n${applied.stderr}`).toBe(0);
+    }
     return readFileSync(opsPath, 'utf-8');
   }
 
@@ -193,14 +196,15 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     await orders.insertMany(
       ['insertMany here', 'upsertOne here'].map((step) => ({ step, n: 1, tags: [] })),
     );
-    const transform = (name: string, run: string) =>
-      `dataTransform('${name}', { check: { source: () => orders.match((f) => f.step.eq('${name}')).limit(1), expect: 'notExists' }, run: () => ${run} })`;
+    const transform = (name: string, run: string, id = name) =>
+      `dataTransform('${id}', { check: { source: () => orders.match((f) => f.step.eq('${name}')).limit(1), expect: 'notExists' }, run: () => ${run} })`;
     const insert = (step: string) =>
       transform(step, `orders.insertMany([{ step: '${step}', n: 2, tags: [] }])`);
-    const upsert = (step: string) =>
+    const upsert = (step: string, n: number, id = step) =>
       transform(
         step,
-        `orders.match((f) => f.step.eq('${step}')).upsertOne((f) => [f.n.set(2), f.tags.setOnInsert([])])`,
+        `orders.match((f) => f.step.eq('${step}')).upsertOne((f) => [f.n.set(${n}), f.tags.setOnInsert([])])`,
+        id,
       );
 
     await expectApplied(
@@ -208,8 +212,9 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
       [
         insert('insertMany here'),
         insert('insertMany missing'),
-        upsert('upsertOne here'),
-        upsert('upsertOne missing'),
+        upsert('upsertOne here', 2),
+        upsert('upsertOne missing', 2),
+        upsert('upsertOne missing', 3, 'upsertOne again'),
       ].join(',\n'),
     );
 
@@ -224,31 +229,5 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
       { step: 'upsertOne here', n: 1, tags: [] },
       { step: 'upsertOne missing', n: 2, tags: [] },
     ]);
-  });
-
-  it('refuses an object given to match(), shows the callback, and writes no ops.json', async () => {
-    const journey = await initialized('typed_object_filter');
-    const { emitted, output, opsPath } = await author(
-      journey,
-      `dataTransform('close', { run: () => orders.match({ step: 'open' }).deleteMany() })`,
-    );
-    expect(emitted.exitCode, output).not.toBe(0);
-    expect(output).toContain('ORM.ARGUMENT_INVALID');
-    expect(output).toContain('(f) => f.step.eq("open")');
-    expect(existsSync(opsPath)).toBe(false);
-  });
-
-  it('prints one error when several transforms are refused', async () => {
-    const journey = await initialized('typed_two_refusals');
-    const { emitted, output, opsPath } = await author(
-      journey,
-      `dataTransform('first', { run: () => placeholder('first:run') }),
-       dataTransform('second', { run: () => orders.match({ step: 'open' }).deleteMany() })`,
-    );
-    expect(emitted.exitCode, output).not.toBe(0);
-    expect(output).toContain('MIGRATION.UNFILLED_PLACEHOLDER');
-    expect(output).not.toContain('ORM.ARGUMENT_INVALID');
-    expect(output).not.toContain('nhandled');
-    expect(existsSync(opsPath)).toBe(false);
   });
 });

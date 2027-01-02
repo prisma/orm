@@ -34,14 +34,12 @@ import {
   UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
-import type { BsonInputValue, MongoValue } from '@internal/mongo-value';
-import { blindCast } from '@internal/utils/casts';
+import type { MongoValue } from '@internal/mongo-value';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
 import { ormError, unknownRootMessage } from './orm-errors';
-import { resolveFilter } from './resolve-filter';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import type { ModelToDocShape, ResolveRow } from './types';
@@ -72,22 +70,6 @@ function resolveUpdaterCallback<
   const accessor = createFieldAccessor<Shape, Nested>();
   const items = updaterFn(accessor);
   return resolveUpdaterResult(items);
-}
-
-/** A value of a document to insert: what a query can hold, or any BSON value such as an `ObjectId`, at any depth. */
-type InsertValue =
-  | MongoValue
-  | BsonInputValue
-  | ReadonlyArray<InsertValue>
-  | { readonly [key: string]: InsertValue };
-
-type InsertDocument = Readonly<Record<string, InsertValue>>;
-
-function insertedDocument(document: InsertDocument): Record<string, MongoValue> {
-  return blindCast<
-    Record<string, MongoValue>,
-    "the syntax tree carries a BSON value as it is; MongoValue's readers, the adapter first, accept one"
-  >(document);
 }
 
 /**
@@ -180,10 +162,15 @@ export class CollectionHandle<
           >,
         ) => MongoFilterExpr),
   ): FilteredCollection<TContract, ModelName> {
-    const resolved = resolveFilter<
-      ModelToDocShape<TContract, ModelName>,
-      ModelNestedShape<TContract, ModelName>
-    >('match', filterOrFn);
+    const resolved =
+      typeof filterOrFn === 'function'
+        ? filterOrFn(
+            createFieldAccessor<
+              ModelToDocShape<TContract, ModelName>,
+              ModelNestedShape<TContract, ModelName>
+            >(),
+          )
+        : filterOrFn;
     return new FilteredCollection<TContract, ModelName>(this.#ctx, this.#modelName, [resolved]);
   }
 
@@ -197,8 +184,10 @@ export class CollectionHandle<
    * Returns a `MongoQueryPlan<InsertOneResult>` whose row stream yields a
    * single result document with the `insertedId`, which the driver generates when the document has no `_id`.
    */
-  insertOne(document: InsertDocument): MongoQueryPlan<InsertOneResult, InsertOneCommand> {
-    const command = new InsertOneCommand(this.#ctx.collection, insertedDocument(document));
+  insertOne(
+    document: Record<string, MongoValue>,
+  ): MongoQueryPlan<InsertOneResult, InsertOneCommand> {
+    const command = new InsertOneCommand(this.#ctx.collection, document);
     return {
       collection: this.#ctx.collection,
       command,
@@ -211,12 +200,12 @@ export class CollectionHandle<
    * `insertedIds` array.
    */
   insertMany(
-    documents: ReadonlyArray<InsertDocument>,
+    documents: ReadonlyArray<Record<string, MongoValue>>,
   ): MongoQueryPlan<InsertManyResult, InsertManyCommand> {
     if (documents.length === 0) {
       throw ormError('ORM.MUTATION_DATA_MISSING', 'insertMany() requires at least one document.');
     }
-    const command = new InsertManyCommand(this.#ctx.collection, documents.map(insertedDocument));
+    const command = new InsertManyCommand(this.#ctx.collection, documents);
     return {
       collection: this.#ctx.collection,
       command,
@@ -293,10 +282,11 @@ export class CollectionHandle<
       >,
     ) => UpdaterResult,
   ): MongoQueryPlan<UpdateResult, UpdateOneCommand> {
-    const filter = resolveFilter<
+    const accessor = createFieldAccessor<
       ModelToDocShape<TContract, ModelName>,
       ModelNestedShape<TContract, ModelName>
-    >('upsertOne', filterFn);
+    >();
+    const filter = filterFn(accessor);
     const update = resolveUpdaterCallback<
       ModelToDocShape<TContract, ModelName>,
       ModelNestedShape<TContract, ModelName>
@@ -412,10 +402,15 @@ export class FilteredCollection<
           >,
         ) => MongoFilterExpr),
   ): FilteredCollection<TContract, ModelName> {
-    const resolved = resolveFilter<
-      ModelToDocShape<TContract, ModelName>,
-      ModelNestedShape<TContract, ModelName>
-    >('match', filterOrFn);
+    const resolved =
+      typeof filterOrFn === 'function'
+        ? filterOrFn(
+            createFieldAccessor<
+              ModelToDocShape<TContract, ModelName>,
+              ModelNestedShape<TContract, ModelName>
+            >(),
+          )
+        : filterOrFn;
     return new FilteredCollection<TContract, ModelName>(this.#ctx, this.#modelName, [
       ...this.#filters,
       resolved,

@@ -1,9 +1,18 @@
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type { MongoCodecRegistry } from '@internal/mongo-codec';
 import { structuralLowerFilter, structuralLowerStage } from '@internal/mongo-lowering';
-import type { MongoFilterExpr, MongoPipelineStage } from '@internal/mongo-query-ast/execution';
+import {
+  type MongoAggExpr,
+  MongoExprFilter,
+  type MongoFilterExpr,
+  type MongoPipelineStage,
+} from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
 import { resolveDraftDoc } from './resolve-value';
+
+export function lowerAggExpr(expr: MongoAggExpr): unknown {
+  return structuralLowerFilter(MongoExprFilter.of(expr))['$expr'];
+}
 
 export async function lowerFilter(
   filter: MongoFilterExpr,

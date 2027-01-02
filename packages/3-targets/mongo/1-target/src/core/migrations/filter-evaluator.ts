@@ -15,7 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { mongoTargetError } from '../mongo-target-errors';
+import { type Advice, correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,16 +55,6 @@ function refuseAmbiguousReferences(value: unknown): void {
   else if (isPlainDocument(value) || isReference(value)) {
     for (const [, entry] of documentEntries(value)) refuseAmbiguousReferences(entry);
   }
-}
-
-/** Whether a value is `wanted`, or holds it at any depth. */
-function holdsAtAnyDepth(value: unknown, wanted: null | undefined): boolean {
-  if (value === wanted) return true;
-  if (Array.isArray(value)) return value.some((entry) => holdsAtAnyDepth(entry, wanted));
-  return (
-    (isPlainDocument(value) || isReference(value)) &&
-    documentEntries(value).some(([, entry]) => holdsAtAnyDepth(entry, wanted))
-  );
 }
 
 function isPlainDocument(value: unknown): value is object {
@@ -116,12 +106,21 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
-const LET_MONGODB_COMPARE =
-  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there. Keep the invariantId of its data transform, if it has one: when a ref requires a new one, `db migrate` to that ref runs the migration again on that database, or refuses.";
+const changeCheck = (change: string): Advice =>
+  correctOrGoAround('MIGRATION.OPERATION_UNSUPPORTED', change);
+
+const LET_MONGODB_COMPARE = changeCheck(
+  "put the condition in the $match of the check's query, where MongoDB evaluates it",
+);
+
+/** For a check on the list of indexes or collections, which has no query to put a condition in. */
+export const COMPARE_LISTED = changeCheck(
+  'write the condition with $exists, $eq, $ne or $in, or with $gt, $gte, $lt or $lte and a number, a string, a boolean, a date, an ObjectId, a timestamp or binary data, which a check on a list of indexes or collections can compare',
+);
 
 function unsupported(message: string, operator: string) {
   return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {
-    fix: LET_MONGODB_COMPARE,
+    ...LET_MONGODB_COMPARE,
     meta: { operator },
   });
 }
@@ -170,7 +169,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
     refuseAmbiguousReferences(actual);
   }
   if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
-  if (holdsAtAnyDepth(actual, undefined) && compared.some((v) => holdsAtAnyDepth(v, null))) {
+  if (actual === undefined && compared.includes(null)) {
     throw unsupported(
       `Unsupported value in migration check: a document holds the deprecated BSON type Undefined, which MongoDB 8 does not take for null and earlier versions do, so ${op} cannot compare it with null`,
       op,
@@ -201,7 +200,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  *
  * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
  * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
- * - A missing field equals `null`, as in MongoDB. Comparing a stored BSON Undefined with `null`, also inside a document or an array, is refused, because MongoDB's versions differ.
+ * - A missing field equals `null`, as in MongoDB. Comparing a stored BSON Undefined with `null` is refused, because MongoDB's versions differ.
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
@@ -242,10 +241,9 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   expr(_expr: MongoExprFilter): boolean {
-    throw mongoTargetError(
-      'MIGRATION.OPERATION_UNSUPPORTED',
+    throw unsupported(
       'Aggregation expression filters are not supported in migration checks',
-      { fix: LET_MONGODB_COMPARE, meta: { operator: '$expr' } },
+      '$expr',
     );
   }
 }

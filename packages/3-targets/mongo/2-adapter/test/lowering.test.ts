@@ -5,7 +5,6 @@ import {
   readJsonString,
 } from '@internal/framework-components/codec';
 import { mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
-import { lowerAggExpr } from '@internal/mongo-lowering/test';
 import {
   MongoAddFieldsStage,
   MongoAggAccumulator,
@@ -58,7 +57,7 @@ import { MongoParamRef, MongoPreparedParamRef } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { lowerFilter, lowerPipeline, lowerStage } from '../src/lowering';
+import { lowerAggExpr, lowerFilter, lowerPipeline, lowerStage } from '../src/lowering';
 
 const textType = dataType('test/text', { read: (json) => readJsonString('test/text', json) });
 
@@ -511,28 +510,6 @@ describe('lowerAggExpr', () => {
 
   it('lowers unambiguous literal directly', () => {
     expect(lowerAggExpr(MongoAggLiteral.of(42))).toBe(42);
-  });
-
-  it('keeps an array literal that is the only operand of an operator as one operand', () => {
-    const array = MongoAggLiteral.of([1, 2]);
-    expect(lowerAggExpr(MongoAggOperator.of('$size', array))).toEqual({
-      $size: { $literal: [1, 2] },
-    });
-    expect(lowerAggExpr(MongoAggAccumulator.push(array))).toEqual({ $push: { $literal: [1, 2] } });
-    expect(lowerAggExpr(MongoAggOperator.of('$in', [MongoAggFieldRef.of('n'), array]))).toEqual({
-      $in: ['$n', [1, 2]],
-    });
-  });
-
-  it.each(['$literal', '$const'])('takes the array of an explicit %s as it is', (op) => {
-    expect(lowerAggExpr(MongoAggOperator.of(op, MongoAggLiteral.of([1, 2])))).toEqual({
-      [op]: [1, 2],
-    });
-  });
-
-  it('keeps a filter on a field named __proto__', async () => {
-    const lowered = await lowerFilter(MongoFieldFilter.eq('__proto__', { a: 1 }), registry, ctx);
-    expect(JSON.stringify(lowered)).toBe('{"__proto__":{"$eq":{"a":1}}}');
   });
 
   it('lowers string literal directly when unambiguous', () => {

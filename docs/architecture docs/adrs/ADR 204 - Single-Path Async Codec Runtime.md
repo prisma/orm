@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Single-Path Async Codec Runtime"
+description: "Every codec's methods for reading and writing a value return a promise, so that a codec can wait, for example for a key. The interface has no mark for codecs that wait. Methods used to build a contract are synchronous, and so is creating a client. SQL codecs that never wait are now called without a promise (ADR 362). Nothing limits how many calls run at once."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 204 — Single-Path Async Codec Runtime
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Update — a SQL codec that never waits is used without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds the synchronous path this ADR left room for. The public `Codec` interface is as described here: both query-time methods return promises, and any caller may await them. In the SQL family, a value whose codec extends `SyncCodecImpl` is converted by a synchronous method instead of being awaited. Where this ADR says that the runtime always awaits, that holds for MongoDB, and in SQL for every other codec, for a subclass that overrides the asynchronous method, and for lists.
 
@@ -236,7 +247,7 @@ Concretely, in this ADR’s original encode-focused slice:
 ## References
 
 - [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). The async-runtime-related sections of ADR 030 (decode boundary, codec async semantics, runtime invocation pattern) are superseded by this ADR; ADR 030 carries a "Superseded by" pointer for those sections. The codec **registry** model (precedence rules, registry metadata, error mapping codes) in ADR 030 is unchanged and remains in force.
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the stable codes (`RUNTIME.ENCODE_FAILED`, `RUNTIME.DECODE_FAILED`) and envelope shape used here.
-- [ADR 184 — Codec-owned value serialization](./ADR%20184%20-%20Codec-owned%20value%20serialization.md). Defines the build-time `encodeJson` / `decodeJson` seam (kept synchronous here).
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted codes and the `cause` chain of `RUNTIME.ENCODE_FAILED` and `RUNTIME.DECODE_FAILED`.
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md). Defines the build-time methods `toDataTypeValue` and `fromDataTypeValue` (synchronous, as the build-time methods are here).
 - [ADR 131 — Codec typing separation](./ADR%20131%20-%20Codec%20typing%20separation.md). Defines the codec generic shape (`Id`, `TTraits`, `TWire`, `TInput`); the generics are unchanged here, and the query-time method return shape is updated to `Promise<...>`.
 - [V8 fast-async revamp (2018)](https://v8.dev/blog/fast-async). Grounding for the resolved-await microtask-tick claim.

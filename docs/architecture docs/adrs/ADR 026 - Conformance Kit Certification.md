@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Conformance Kit & Certification Levels"
+description: "An official test kit is meant to prove that a community adapter for a database works, with three levels. L0 runs plans, L1 also supports migrations, and L2 adds advanced features. Every required test of a level has to pass, and an adapter publishes its result in a manifest."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 026 — Conformance Kit & Certification Levels
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
@@ -14,7 +25,7 @@ Ship an official Conformance Kit and define Certification Levels L0, L1, L2 for 
 ## Scope of conformance
 - **Lane-agnostic Plan contract compliance and hashing rules** (References ADR 011 and ADR 013)
 - **Lowering determinism and golden rendering policy** (References ADR 016 and ADR 067)
-- **Driver execution semantics and error mapping to RuntimeError** (References ADR 027 and ADR 068)
+- **Driver execution semantics and error mapping to the error envelope** (References ADR 239)
 - **Migration runner op executors and idempotency classes** (References ADR 037, ADR 038, ADR 041, ADR 028, ADR 188)
 - **Capabilities a target and driver provide**, checked against their declared lists (References [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 - **Privacy and redaction for diagnostics and telemetry** (References ADR 024 and ADR 085)
@@ -34,16 +45,16 @@ Minimum to run Plans safely:
 - Plan immutability and hashing stable under repeated builds
 - SQL targets return { sql, params } with normalized parameter ordering; Non-SQL targets return { kind: 'mongo', pipeline, collection } or equivalent
 - Result decoding via adapter codecs and contract types
-- Error mapping to RuntimeError envelope with stable codes
+- Error mapping to the error envelope with stable codes
 - Capability manifest exposes required flags for L0
 - **Performance gates**:
   - Lowering p95 within budget for tiny and moderate profiles
   - Runtime overhead ≤ 5% vs raw driver for tiny CRUD
 
 ### L1 — Schema
-Required for migrations and PPg preflight:
+Required for migrations:
 - Additive DDL ops executors: create table/collection, add nullable column/field, create index, add FK or equivalent relation construct
-- Idempotency checks and pre/post verification vocabulary implemented
+- Idempotency checks and pre/post checks implemented
 - Contract signature storage and verification modes supported (References ADR 021)
 - Advisory lock strategy implemented (References ADR 043)
 - EXPLAIN integration returns normalized shape or explicit not supported
@@ -64,7 +75,7 @@ Enables advanced platform features:
 - **Contract fixtures**: canonical contract.json sets per target with profile pins
 - **Query fixtures**: ASTs and expected lowered payloads with goldens
 - **Migration fixtures**: edges with op lists, pre/post expectations, and ledger snapshots
-- **Error fixtures**: engine errors mapped to RuntimeError shapes
+- **Error fixtures**: engine errors mapped to error envelopes
 - **Explain fixtures**: raw adapter outputs and normalized forms
 
 ## Golden policy
@@ -103,7 +114,7 @@ Enables advanced platform features:
 ## Policy and gating
 - Features are refused when the contract does not require their capability; certification is a separate check
 - Migrations require L1
-- PPg services require L1 for preflight-as-a-service and L2 for advanced advisors
+- PPg services require L2 for advanced advisors
 - Strict mode in runtime can reject adapters below declared project policy
 
 ## Publishing guidance

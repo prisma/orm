@@ -175,9 +175,34 @@ describe('a query of the query builder that 8.0.1 stored and no release can read
   ])('says for %s to run its migration.ts again', (_name, part) => {
     expect(() => deserializeMongoOps([operation(part)])).toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining(
-          "Run the migration's migration.ts with node to write the migration again",
-        ),
+        fix: expect.stringContaining("Run the migration's migration.ts with node"),
+        nextActions: [expect.objectContaining({ command: 'node <migration folder>/migration.ts' })],
+      }),
+    );
+  });
+
+  it('still reads a pipeline that 8.0.1 could apply, also as the run', () => {
+    const copy = {
+      kind: 'aggregate',
+      collection: 'users',
+      pipeline: [
+        {
+          kind: 'match',
+          filter: { kind: 'field', field: 'kind', op: '$eq', value: 'guest' },
+        },
+        { kind: 'merge', into: 'guests', whenMatched: 'replace' },
+      ],
+    };
+    const [read] = deserializeMongoOps([operation({ run: [builderPlan(copy)] })]);
+    expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
+  });
+
+  it('says for an extension to ask its author, whose migration.ts the user does not have', () => {
+    expect(() =>
+      deserializeMongoOps([operation({ run: [builderPlan(update)] })], { space: 'cipherstash' }),
+    ).toThrow(
+      expect.objectContaining({
+        fix: expect.stringMatching(/^(?!.*migration\.ts with node).*extension/),
       }),
     );
   });

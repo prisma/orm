@@ -405,7 +405,7 @@ function createHavingBuilder<
 ): HavingBuilder<TContract, ModelName, NsId, VariantValue> {
   const builder: Record<string, (field?: string) => HavingComparisonMethods<number | null>> = {};
   for (const operation of aggregateOperationNames(aggregates)) {
-    builder[operation] = (field?: string) => {
+    const compare = (field?: string): HavingComparisonMethods<number | null> => {
       if (!isAggregateFn(operation)) {
         throw ormError(
           'ORM.AGGREGATE_PROJECTION_ONLY',
@@ -445,6 +445,7 @@ function createHavingBuilder<
         },
       );
     };
+    builder[operation] = compare;
   }
   return blindCast<
     HavingBuilder<TContract, ModelName, NsId, VariantValue>,

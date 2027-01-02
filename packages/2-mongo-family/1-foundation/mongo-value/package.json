@@ -41,6 +41,8 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./bson-scalar-key": "./dist/bson-scalar-key.mjs",
+    "./bson-text": "./dist/bson-text.mjs",
     "./extended-json": "./dist/extended-json.mjs",
     "./package.json": "./package.json"
   },

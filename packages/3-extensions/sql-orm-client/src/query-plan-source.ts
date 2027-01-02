@@ -287,6 +287,16 @@ export function variantReturning(
     .map((column) => labeledVariantColumn(contract, variantTable, column));
 }
 
+/** The variants whose tables a read of the model's rows joins, narrowed to `variantValue` or to no variant. */
+function variantsJoinedBy(
+  { mtiVariants }: PolymorphismInfo,
+  variantValue: string | undefined,
+): PolymorphismInfo['mtiVariants'] {
+  return variantValue
+    ? mtiVariants.filter((variant) => variant.value === variantValue)
+    : mtiVariants;
+}
+
 function buildMtiJoins(
   contract: Contract<SqlStorage>,
   tables: CollectionTables,
@@ -297,9 +307,7 @@ function buildMtiJoins(
   const joins: JoinAst[] = [];
   const projection: ProjectionItem[] = [];
 
-  const variantsToJoin = variantValue
-    ? polyInfo.mtiVariants.filter((v) => v.value === variantValue)
-    : polyInfo.mtiVariants;
+  const variantsToJoin = variantsJoinedBy(polyInfo, variantValue);
   if (variantsToJoin.length === 0) {
     return { joins, projection };
   }
@@ -432,5 +440,6 @@ export {
   buildMtiJoins,
   buildPrimaryKeyJoinOn,
   buildStateWhere,
+  variantsJoinedBy,
   wrapWithRowNumberDedup,
 };

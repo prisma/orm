@@ -221,7 +221,6 @@ describe('mongoBinaryCodec', () => {
 
   it.each([
     ['the default options', {}],
-    ['promoteBuffers: true', { promoteBuffers: true }],
     ['promoteValues: false', { promoteValues: false }],
   ])('decodes what the driver reads with %s to a plain Uint8Array', async (_name, options) => {
     const stored = BSON.deserialize(BSON.serialize({ value: new Binary(bytes) }), options);
@@ -230,11 +229,14 @@ describe('mongoBinaryCodec', () => {
     expect(decoded).toEqual(bytes);
   });
 
-  it('decodes a Uint8Array to a copy of its bytes', async () => {
-    const wire = new Uint8Array(bytes);
-    const decoded = await mongoBinaryCodec.fromWire(wire, {});
-    expect(decoded).toEqual(bytes);
-    expect(decoded).not.toBe(wire);
+  it('refuses the Buffer the driver reads with promoteBuffers: true, whose subtype is lost', async () => {
+    const stored = BSON.deserialize(BSON.serialize({ value: new Binary(bytes) }), {
+      promoteBuffers: true,
+    });
+    await expect(mongoBinaryCodec.fromWire(stored['value'], {})).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      message: 'mongo/binary@1 wire value must be a Binary; received a Uint8Array',
+    });
   });
 
   it('refuses a wire value of the wrong type', async () => {

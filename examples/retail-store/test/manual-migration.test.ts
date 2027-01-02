@@ -54,9 +54,9 @@ describe('hand-authored migration (backfill-product-status)', {
     }
   }, timeouts.spinUpMongoMemoryServer);
 
-  it('migration class can be imported and operations accessed directly', async () => {
+  it('migration class can be imported and operations accessed directly', () => {
     const instance = new BackfillProductStatus();
-    const ops = await Promise.all(instance.operations);
+    const ops = instance.operations;
     expect(ops).toHaveLength(2);
     expect(ops[0]!.id).toBe('collection.products.setValidation');
     expect(ops[1]!.id).toBe('data_transform.backfill-product-status');

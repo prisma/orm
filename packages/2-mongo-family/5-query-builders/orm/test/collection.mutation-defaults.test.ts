@@ -246,26 +246,12 @@ describe('ORM update paths apply onUpdate defaults', () => {
 });
 
 describe('ORM upsert applies both halves', () => {
-  it('puts update defaults in $set and the remaining create defaults in $setOnInsert', async () => {
+  it('sends one pipeline that picks the create half on insert and the update half on a match', async () => {
     const defaults = fakeMutationDefaults();
     const { executor, plans } = recordingExecutor([]);
     await users(executor, defaults)
       .where(byEmail)
       .upsert({ create: input(userData), update: { name: 'X' } });
-    const { name: _, ...insertOnly } = userData;
-    expect(unwrap(commandOf(plans, 'findOneAndUpdate')['update'])).toEqual({
-      $set: { name: 'X', loginCount: 9 },
-      $setOnInsert: insertOnly,
-    });
-    expect(defaults.calls.map((c) => c.op).sort()).toEqual(['create', 'update']);
-    expect(defaults.calls[1]?.defaultValueCache).toBe(defaults.calls[0]?.defaultValueCache);
-  });
-
-  it('when create sets a field with an update default, sends one upsert whose pipeline picks the create value on insert', async () => {
-    const { executor, plans } = recordingExecutor([]);
-    await users(executor, fakeMutationDefaults())
-      .where(byEmail)
-      .upsert({ create: input({ ...userData, loginCount: 3 }), update: { name: 'X' } });
     expect(plans).toHaveLength(1);
     const command = plans[0]!.command as unknown as {
       upsert: boolean;
@@ -273,21 +259,23 @@ describe('ORM upsert applies both halves', () => {
     };
     expect(command.upsert).toBe(true);
     expect(command.update.map((stage) => stage.kind)).toEqual(['addFields']);
-    const fields = command.update[0]!.fields;
-    expect(Object.keys(fields).sort()).toEqual(Object.keys({ ...userData, loginCount: 0 }).sort());
-    expect(fields['loginCount']).toMatchObject({
-      kind: 'cond',
-      then_: { kind: 'literal', value: expect.objectContaining({ value: 3 }) },
-      else_: { kind: 'literal', value: expect.objectContaining({ value: 9 }) },
-    });
-    expect(fields['name']).toMatchObject({
+    const literal = (value: unknown) => ({
       kind: 'literal',
-      value: expect.objectContaining({ value: 'X' }),
+      value: expect.objectContaining({ value }),
     });
-    expect(fields['email']).toMatchObject({
-      kind: 'cond',
-      else_: { kind: 'fieldRef', path: 'email' },
+    const fields = command.update[0]!.fields;
+    expect(Object.keys(fields)).toEqual([...Object.keys(userData), 'loginCount']);
+    expect(fields).toMatchObject({
+      name: { kind: 'cond', then_: literal(userData.name), else_: literal('X') },
+      email: {
+        kind: 'cond',
+        then_: literal(userData.email),
+        else_: { kind: 'fieldRef', path: 'email' },
+      },
+      loginCount: { kind: 'cond', then_: literal(7), else_: literal(9) },
     });
+    expect(defaults.calls.map((c) => c.op).sort()).toEqual(['create', 'update']);
+    expect(defaults.calls[1]?.defaultValueCache).toBe(defaults.calls[0]?.defaultValueCache);
   });
 
   it('with an empty update half, writes the create defaults on insert only', async () => {

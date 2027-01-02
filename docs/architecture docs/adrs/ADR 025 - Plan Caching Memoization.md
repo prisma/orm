@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plan caching & memoization in runtime"
+description: "Two caches in the runtime would reuse the lowered SQL of equal or similar queries, within one process, without parameter values or rows. A later record, ADR 210, turned down such a cache. An application that wants to reuse the SQL of a query prepares it with `prepare()` and keeps the handle."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 025 — Plan caching & memoization in runtime
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 ## Context
 

@@ -2,6 +2,6 @@
   {
     "code": "PSL.PRISMA6_MONGO_SCHEMA_READ_FAILED",
     "file": "schema",
-    "message": "The schema directory \"schema-read-failed/schema\" contains no .prisma file."
+    "message": "The schema directory \"schema-read-failed/schema\" contains no .prisma file. Check that prisma6Schema() in prisma.config.ts names your Prisma 6 schema, and that you can read it."
   }
 ]

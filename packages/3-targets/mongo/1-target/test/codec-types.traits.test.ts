@@ -15,6 +15,7 @@ const traitsByCodec = {
   'mongo/decimal128@1': ['equality', 'order', 'numeric'],
   'mongo/decimal128-bignumber@1': ['equality', 'order', 'numeric'],
   'mongo/binary@1': ['equality'],
+  'mongo/uuid@1': ['equality', 'order'],
   'mongo/json@1': [],
   'mongo/bson@1': [],
   'mongo/date-instant@1': ['equality', 'order'],

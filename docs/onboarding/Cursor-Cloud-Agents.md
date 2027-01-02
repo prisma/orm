@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Cursor Cloud Agents"
+description: "How Cursor's cloud agents work on this repository: where their environment is configured, how to change it or add a secret, how to start a run, what to check when one fails, and what these agents can't do. It also says which files hold the instructions for each kind of agent."
+x-belongs-to: "/design/overview.md"
+---
+
 # Cursor Cloud Agents
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 Cursor Cloud Agents (formerly "background agents") run Cursor in an isolated VM that clones this repo from GitHub, runs an install script, and pushes signed commits back. This page explains how that works for `Prisma 8`, where the config lives, how to change it, and how to debug it when it breaks.
 

@@ -1,0 +1,32 @@
+// use prisma-8
+
+// Every variant of Member is stored in the table of Member, and Staff has a relation of its own.
+
+model Team {
+  id Int @id
+
+  staff Staff[]
+
+  @@map("teams")
+}
+
+model Member {
+  id   Int    @id
+  name String
+  kind String
+
+  @@discriminator(kind)
+  @@map("members")
+}
+
+model Staff {
+  teamId Int? @map("team_id")
+
+  team Team? @relation(fields: [teamId], references: [id])
+
+  @@base(Member, "staff")
+}
+
+model Guest {
+  @@base(Member, "guest")
+}

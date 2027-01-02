@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Planner IR with two renderers (OpFactoryCall pattern)"
+description: "The planner produces a list of calls to operation factories, and not operations. From the same list come the runnable operations and the source of `migration.ts`, so users edit the calls that the planner makes. Each call carries its class, such as `widening`. The published interface is open, so that factories can be added. In SQL files, `sql` values may stand where the list holds strings."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 195 — Planner IR with two renderers (OpFactoryCall pattern)
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Note (2026-10-07).** A MongoDB validator change and a change-stream image setting are now classed `widening` whatever they change, because neither removes a document; the planner no longer runs `classifyValidatorUpdate`. The planner still chooses the class where it depends on the origin: a Postgres type change is `widening` when it keeps every value and `destructive` otherwise, so `AlterColumnTypeCall` carries a computed `operationClass` too.
 

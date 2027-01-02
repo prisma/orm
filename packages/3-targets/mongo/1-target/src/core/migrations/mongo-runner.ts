@@ -87,7 +87,7 @@ import {
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -97,12 +97,18 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
-import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  EXTENSION_MIGRATION_TEXT,
+  type MongoMigrationRunnerErrorCode,
+  mongoTargetError,
+} from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
@@ -256,19 +262,19 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with another message, why or meta. */
+/** The same thrown error, with another message, why or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'>>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
 ): StructuredError {
-  const { message, why, meta } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
-    ...ifDefined('fix', error.fix),
-    ...ifDefined('nextActions', error.nextActions),
+    ...ifDefined('fix', fix),
+    ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', meta),
+    ...ifDefined('meta', error.meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
@@ -276,12 +282,20 @@ function rewritten(
   return advised;
 }
 
-/** An error the filter evaluator threw, naming the operation whose check it evaluated; any other error as it is. */
-function namingOperation(error: unknown, { id }: AnyMongoMigrationOperation): unknown {
-  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED'
+function isUnsupportedCheck(error: unknown): error is StructuredError {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED';
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated, with advice for an extension's migration if it is one; any other error as it is. */
+function namingOperation(
+  error: unknown,
+  { id }: AnyMongoMigrationOperation,
+  ofExtension: boolean,
+): unknown {
+  return isUnsupportedCheck(error)
     ? rewritten(error, {
         message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
-        meta: { ...error.meta, operationId: id },
+        ...(ofExtension ? ASK_EXTENSION_AUTHOR : {}),
       })
     : error;
 }
@@ -691,9 +705,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -1887,9 +1898,7 @@ function valueAt(value: unknown, path: readonly string[]): unknown {
  * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
  * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
  * would reject it otherwise. A validator of query operators gets no query either: MongoDB compares
- * its strings by the target's collation, and the query would by the source's. The stages of an
- * extension's migration are printed, because its ops.json holds a date or an ObjectId in a form
- * that mongosh takes for an ordinary object.
+ * its strings by the target's collation, and the query would by the source's.
  */
 function unidentifiedDocumentText(
   error: object,
@@ -1908,13 +1917,12 @@ function unidentifiedDocumentText(
   if (validatorKind !== undefined && validatorKind !== '$jsonSchema') return '';
   const database =
     target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
-  const stages =
-    source === 'appMigration' ? '' : ` which leaves ${mongoshText(command.pipeline.slice(0, -1))},`;
+  const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
   const collation =
     command.collation === undefined
       ? ''
       : ` with the copy's collation ${JSON.stringify(command.collation)} and`;
-  return ` To find the documents that do not fit, in mongosh run the copy's pipeline on collection ${command.collection}${collation} without its last stage,${stages} followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
+  return ` To find the documents that do not fit, in mongosh run the copy's pipeline${place} on collection ${command.collection}${collation} without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
 }
 
 /** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
@@ -2282,7 +2290,8 @@ export class MongoMigrationRunner {
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
-      const error = namingOperation(thrown, stopped);
+      const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
+      const error = namingOperation(thrown, stopped, ofExtension);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
@@ -3397,7 +3406,9 @@ export class MongoMigrationRunner {
             check.source,
             inspectionExecutor,
             filterEvaluator,
-          )
+          ).catch((error: unknown) => {
+            throw isUnsupportedCheck(error) ? rewritten(error, COMPARE_LISTED) : error;
+          })
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
