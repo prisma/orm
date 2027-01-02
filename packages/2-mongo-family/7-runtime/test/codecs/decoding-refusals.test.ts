@@ -324,6 +324,17 @@ describe('an include of a required relation that joined no document', () => {
     }
   });
 
+  it('gives no documentId when the read returned no _id, and says how to learn it', async () => {
+    const failure = await failureOf({ author_id: 'b' }, { author });
+    expect(failure.message).toContain(
+      "Failed to include relation author of a document in collection 'users'",
+    );
+    expect(failure.details).not.toHaveProperty('documentId');
+    expect(labels(failure)).toContain(
+      'To learn which document it is, add its id to the select and read again',
+    );
+  });
+
   it('names the document when its key is the _id, which no repair can change', async () => {
     const shape = {
       ...author,
