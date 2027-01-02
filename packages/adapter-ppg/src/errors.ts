@@ -40,6 +40,8 @@ function mapDriverError(error: DatabaseError): MappedError {
           ?.match(/Key \(([^)]+)\)/)
           ?.at(1)
           ?.split(', ')
+          // PostgreSQL quotes the identifiers that need it, e.g. `"userId"`
+          ?.map((field) => field.replace(/^"(.*)"$/, '$1'))
         if (fields !== undefined) {
           constraint = { fields }
         }
