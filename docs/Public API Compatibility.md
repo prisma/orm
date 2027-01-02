@@ -146,6 +146,8 @@ The job has not checked an undecided export. If your change touches one, check i
 
 **`recorded break`** and **`recorded allowed change`** are breaks that a record covers.
 
+**`Further values of input sets`** comes once, at the end of the report. It names each [input set](#a-further-value-of-an-input-set) that has gained a value, and how many comparisons would be breaks without this rule. Check that users really only pass the set's values to us.
+
 **`removable record`** is a record made against an earlier release. It no longer applies and does not fail; delete it.
 
 A closing line, `Not checked, no release <version>: …`, names packages that have never been released, so there is nothing to compare them with.
@@ -181,7 +183,7 @@ An exported type that lists the values of something is a set of values: a union 
 
 - **Open:** we may add a value in any 8.x release. Its type carries a catch-all member, so a user's `never` exhaustiveness check does not compile and a new value falls to their default branch.
 - **Closed:** it changes only in a major version.
-- **Input:** users only pass its values to us, such as an option or a codec's `jsonType`. Adding a value never breaks them, and a catch-all member would remove their spelling check, so it stays a plain union.
+- **Input:** users only pass its values to us, such as an option or a codec's `jsonType`. Adding a value never breaks them ([unless they must supply every value](#a-further-value-of-an-input-set)), and a catch-all member would remove their spelling check, so it stays a plain union.
 - **Type parameter:** it keys other types, such as the built-in kinds that key a contract view's entries. It stays a plain union.
 
 Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
@@ -225,6 +227,25 @@ The check also fails on:
 - a catch-all member written by hand, `(string & {})` or a member with a property typed `FutureCase`, on a union of strings or of objects, outside `NonExhaustive`;
 - an entry with a key other than `package`, `type`, `status` and `reason`;
 - a set without a catch-all member on a type with a numbered name, such as `ForeignKeyOptions_2`. The bundler numbers a type that is not exported when another declaration in the package has the same name, and may number it differently in the next build, so no entry can name it. Give the type a name of its own, or type the property with a declared set, as the contract builder's foreign key options use `ReferentialAction`.
+
+### A further value of an input set
+
+You may add a value to an input set in any release, and need no record for it. `pnpm api:compat` recognises it and names it once at the end of its report:
+
+```text
+Further values of input sets, which break nobody and need no record (ADR 341):
+  @prisma/orm-framework: NodeMismatchExplanation.cause gains "in-progress", which explains 361 comparisons in 14 packages
+```
+
+If it reports breaks for such a value all the same, look for one of these causes:
+
+- **Something else changed too.** The message then names that change.
+- **The value breaks users in that place:** they have to supply every value, as in a parameter of type `Record<OrderByDirection, string>`, or another type is now written with the set, as in `type Direction = OrderByDirection`.
+- **The set wasn't an input at the last release.** Changing its entry in `value-sets.json` helps only from the next release on.
+- **The set lost a value** in the same change. A renamed value is a break.
+- **The check can't read the set.** It reads a union of string or number literals. It doesn't read a union of objects, or a set made from a constant. If the value is safe for users, [record it](#recording-a-break-you-mean) as `allowed`.
+
+How the check decides this is in [ADR 336](architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md#a-further-value-of-an-input-set).
 
 ## A published name says "internal"
 
