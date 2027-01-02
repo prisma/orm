@@ -1,7 +1,7 @@
 // Runs checkPackage on the fixture packages under fixtures/compat, laid out as api-compat.mjs lays
 // out the real install. For the tests only.
 
-import { cpSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,9 @@ export function fixtureCheck(work) {
       mustFail,
       budgetMs,
       twinDeclarations,
+      declarations = {},
+      apiText,
+      valueSets,
     } = {},
   ) => {
     const workDir = join(work, `${current}-${Math.random().toString(36).slice(2)}`);
@@ -43,6 +46,12 @@ export function fixtureCheck(work) {
     cpSync(join(fixtures, release), releaseDir, { recursive: true });
     if (stamp) stampVersion(releaseDir);
     cpSync(join(fixtures, current), currentDir, { recursive: true });
+    // Declarations given as text take the place of the fixture's.
+    for (const [side, text] of Object.entries(declarations)) {
+      const dir = side === 'release' ? releaseDir : currentDir;
+      writeFileSync(join(dir, 'lib', 'index.d.mts'), text);
+    }
+    if (apiText !== undefined) writeFileSync(join(currentDir, 'api.txt'), apiText);
     for (const dependency of dependencies) {
       cpSync(join(fixtures, dependency.folder), join(modules, dependency.name), {
         recursive: true,
@@ -80,6 +89,7 @@ export function fixtureCheck(work) {
       keptExports,
       mustFail,
       budgetMs,
+      valueSets,
     });
   };
 }

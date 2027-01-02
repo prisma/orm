@@ -230,6 +230,26 @@ describe('the report', () => {
     );
   });
 
+  it('names a further value of an input set once, with its comparisons in every package', () => {
+    const further = (comparisons) => [
+      { package: '@prisma/orm-a', type: 'Row.cause', added: ['"late"'], comparisons },
+    ];
+    const both = {
+      ...report,
+      results: [
+        result({ furtherValues: further(2) }),
+        result({ name: '@prisma/orm-b', furtherValues: further(3) }),
+      ],
+    };
+    const line =
+      '@prisma/orm-a: Row.cause gains "late", which explains 5 comparisons in 2 packages';
+    for (const text of [reportText(both), reportMarkdown(both)]) {
+      strictEqual(text.split(line).length, 2);
+      match(text, /Further values of input sets, which break nobody and need no record/);
+    }
+    strictEqual(both.results.some(failsRun), false);
+  });
+
   it('writes the same as a table and lists for the job summary', () => {
     const markdown = reportMarkdown(report);
     match(markdown, /\| @prisma\/orm-a \| 8 \| 3 \| 1 \| 1 \| 1 \| 1 \| 1 \| 0 \|/);
@@ -451,6 +471,7 @@ describe('main', () => {
       packagesAt: () => [{ name: '@prisma/orm-framework', version }],
       released: async () => true,
       install: () => {},
+      valueSets: () => ({ inputs: [], others: [] }),
       check: async (jobs) => jobs.map(breakIn),
       ...more,
     }).then((code) => ({ code, out, err }));

@@ -12,6 +12,7 @@ import {
   isExemptExport,
   isReleased,
   isVersion,
+  jsonAtTag,
   LastReleaseError,
   lastRelease,
   packagesAtTag,
@@ -103,6 +104,13 @@ describe('releaseTags', () => {
 describe('versionAtRef', () => {
   it('reads the root package.json version at a ref', () => {
     strictEqual(versionAtRef(clone, 'origin/main'), '1.1.0-rc.2');
+  });
+});
+
+describe('jsonAtTag', () => {
+  it('reads the file of the tag, and nothing where the tag lacks it', () => {
+    deepStrictEqual(jsonAtTag('v1.0.0', 'package.json', clone), { version: '1.1.0-rc.2' });
+    strictEqual(jsonAtTag('v1.0.0', 'packages/9-public/value-sets.json', clone), undefined);
   });
 });
 
