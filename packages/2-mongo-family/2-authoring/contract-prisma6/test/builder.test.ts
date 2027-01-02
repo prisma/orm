@@ -215,6 +215,11 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('reports only the view when an index path leads to a field typed by it', async () => {
+    const codes = (await diagnosticsOf('index-path-to-refused-type')).map(({ code }) => code);
+    expect(codes).toEqual(['PSL.PRISMA6_MONGO_VIEW_UNSUPPORTED']);
+  });
+
   it('refuses a collection named __proto__', async () => {
     expect(await diagnosticsOf('collection-named-proto')).toEqual([
       {

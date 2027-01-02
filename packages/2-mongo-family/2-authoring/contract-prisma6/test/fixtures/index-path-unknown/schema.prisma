@@ -8,11 +8,9 @@ model Post {
   title   String
   address Address
 
-  @@index([title, address.city])
-  @@index([title, address.city(sort: Asc)])
-  @@unique([address.geo.lat])
-  @@unique([address.geo.lat(sort: Desc)])
-  @@fulltext([address.street])
+  @@index([title, address.town])
+  @@index([address.city.x(sort: Asc)])
+  @@unique([address.geo.alt])
   @@index([title.first])
   @@index([missing.city(sort: Asc)])
 }

@@ -66,6 +66,25 @@ export type IndexShapeRule = NonExhaustive<
   | 'document-id'
 >;
 
+/** Why a path cannot go on after one of its parts: it is `notEmbedded`, a plain value, it can hold `anyValue`, as `Json` and `Bson` fields do, or it is a relation to a model stored in an `otherCollection`. `wildcardFits` says whether the index could have a wildcard key over the part instead. */
+export type IndexPathObstacle = NonExhaustive<
+  | { readonly kind: 'notEmbedded' }
+  | { readonly kind: 'anyValue'; readonly wildcardFits: boolean }
+  | { readonly kind: 'otherCollection'; readonly model: string },
+  'kind'
+>;
+
+/** Why a part of a path may have no value: it is optional, it is a list, which may be empty, it is a list with nullable elements, or it is an embedded model, which a contract cannot say is required. */
+export type MissingValueCause = NonExhaustive<
+  'optional' | 'list' | 'nullableElements' | 'embeddedModel'
+>;
+
+/** A part of an index path, by its schema path: the field itself, or the `elements` of the list it holds. */
+export interface PartToMakeRequired {
+  readonly path: string;
+  readonly elements: boolean;
+}
+
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
 export type BuildRefusal = NonExhaustive<
   | { readonly kind: 'duplicateModel'; readonly key: ModelKey }
@@ -201,7 +220,38 @@ export type BuildRefusal = NonExhaustive<
   | {
       readonly kind: 'indexFieldUnknown';
       readonly key: IndexKey;
+      /** The path as the source wrote it, such as `address.town`. */
+      readonly path: string;
+      /** The model or value object in which `fieldName` was looked up and not found. */
+      readonly owner: FieldOwner;
       readonly fieldName: string;
+      readonly signature: string;
+    }
+  | {
+      readonly kind: 'indexPathBlocked';
+      readonly key: IndexKey;
+      readonly path: string;
+      /** The path up to and including the part that is no embedded document. */
+      readonly partPath: string;
+      readonly obstacle: IndexPathObstacle;
+      readonly signature: string;
+    }
+  /** A unique index on a path that may have no value in some documents. */
+  | {
+      readonly kind: 'uniquePathMayLackValue';
+      readonly key: IndexKey;
+      readonly path: string;
+      /** The keys of the index that may have no value, ordinary fields included, as MongoDB stores them, which is how a filter names them. */
+      readonly storedPaths: readonly string[];
+      /** The path up to and including the part that `cause` describes. */
+      readonly partPath: string;
+      readonly cause: MissingValueCause;
+      /** The parts that all have to be made required before `leaveOutWith` helps, because one element of a list could have a value and another none. */
+      readonly makeRequired: readonly PartToMakeRequired[];
+      /** The option that leaves out the documents without a value. Undefined if none can. */
+      readonly leaveOutWith: NonExhaustive<'sparse' | 'filter'> | undefined;
+      /** The whole filter, by stored paths, if every path it needs holds text. */
+      readonly textFilter: Readonly<Record<string, { readonly $gte: string }>> | undefined;
       readonly signature: string;
     }
   | {

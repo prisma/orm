@@ -41,6 +41,7 @@ model Product {
 
   @@textIndex([name, description], weights: { name: 10, description: 1 })
   @@index([code], type: "hashed")
+  @@index([price.currency])
   @@map("products")
 }
 

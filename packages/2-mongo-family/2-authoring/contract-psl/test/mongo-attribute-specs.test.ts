@@ -200,9 +200,9 @@ model Base { id String }`,
       unique: mongoAttributeSpecs.model.unique(model).positional[0]?.documentation,
     }).toEqual({
       index:
-        'The nonempty list of indexed fields, optionally with sort directions or a wildcard scope.',
+        'The nonempty list of indexed fields, or paths into embedded documents such as `address.city`, optionally with sort directions or a wildcard scope.',
       unique:
-        'The nonempty list of indexed fields, optionally with sort directions. Wildcard scopes are not supported.',
+        'The nonempty list of indexed fields, or paths into embedded documents such as `address.city`, optionally with sort directions. Wildcard scopes are not supported.',
     });
   });
 

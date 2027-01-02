@@ -1,0 +1,635 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "shops": {
+      "model": "Shop",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Kiosk": {
+            "base": {
+              "model": "Shop",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "spot": {
+                "nullable": false,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Address",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "shops",
+              "fields": {
+                "spot": {
+                  "field": "sp"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "discriminator": {
+              "field": "kind"
+            },
+            "fields": {
+              "address": {
+                "nullable": false,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Address",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "items": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Item",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "second": {
+                "nullable": true,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Address",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "shops",
+              "fields": {
+                "address": {
+                  "field": "addr"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "items": {
+                  "field": "items"
+                },
+                "kind": {
+                  "field": "kind"
+                },
+                "name": {
+                  "field": "name"
+                },
+                "second": {
+                  "field": "second"
+                }
+              }
+            },
+            "variants": {
+              "kiosk": {
+                "model": "Kiosk",
+                "namespace": "unbound"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "shops": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "_id"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "name"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "_id_1_name_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "addr.city"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.city_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": "hashed",
+                      "field": "addr.city"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.city_hashed"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "addr.geo.lat"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.geo.lat_1",
+                  "unique": true
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "addr.geo.lng"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.geo.lng_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "addr.geo"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.geo_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "addr.meta.$**"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.meta.$**_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": -1,
+                      "field": "addr.street"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "name"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "addr.street_-1_name_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "items.sku"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "items.sku_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": "text",
+                      "field": "name"
+                    },
+                    {
+                      "direction": "text",
+                      "field": "addr.city"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "name_text_addr.city_text"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "second.city"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "second.city_1",
+                  "sparse": true,
+                  "unique": true
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "sp.city"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "sp.city_1",
+                  "partialFilterExpression": {
+                    "kind": "kiosk"
+                  }
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "bsonType": "object",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "_id": {
+                          "bsonType": "objectId"
+                        },
+                        "addr": {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "city": {
+                              "bsonType": "string"
+                            },
+                            "geo": {
+                              "additionalProperties": false,
+                              "bsonType": "object",
+                              "properties": {
+                                "lat": {
+                                  "bsonType": "double"
+                                },
+                                "lng": {
+                                  "bsonType": "double"
+                                }
+                              },
+                              "required": ["lat", "lng"]
+                            },
+                            "meta": {
+                              "bsonType": [
+                                "object",
+                                "array",
+                                "string",
+                                "double",
+                                "int",
+                                "long",
+                                "bool",
+                                "null"
+                              ]
+                            },
+                            "street": {
+                              "bsonType": ["null", "string"]
+                            }
+                          },
+                          "required": ["city", "geo", "meta"]
+                        },
+                        "items": {
+                          "bsonType": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "bsonType": "object",
+                            "properties": {
+                              "sku": {
+                                "bsonType": "string"
+                              }
+                            },
+                            "required": ["sku"]
+                          }
+                        },
+                        "kind": {
+                          "enum": ["kiosk"]
+                        },
+                        "name": {
+                          "bsonType": "string"
+                        },
+                        "second": {
+                          "oneOf": [
+                            {
+                              "bsonType": "null"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "bsonType": "object",
+                              "properties": {
+                                "city": {
+                                  "bsonType": "string"
+                                },
+                                "geo": {
+                                  "additionalProperties": false,
+                                  "bsonType": "object",
+                                  "properties": {
+                                    "lat": {
+                                      "bsonType": "double"
+                                    },
+                                    "lng": {
+                                      "bsonType": "double"
+                                    }
+                                  },
+                                  "required": ["lat", "lng"]
+                                },
+                                "meta": {
+                                  "bsonType": [
+                                    "object",
+                                    "array",
+                                    "string",
+                                    "double",
+                                    "int",
+                                    "long",
+                                    "bool",
+                                    "null"
+                                  ]
+                                },
+                                "street": {
+                                  "bsonType": ["null", "string"]
+                                }
+                              },
+                              "required": ["city", "geo", "meta"]
+                            }
+                          ]
+                        },
+                        "sp": {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "city": {
+                              "bsonType": "string"
+                            },
+                            "geo": {
+                              "additionalProperties": false,
+                              "bsonType": "object",
+                              "properties": {
+                                "lat": {
+                                  "bsonType": "double"
+                                },
+                                "lng": {
+                                  "bsonType": "double"
+                                }
+                              },
+                              "required": ["lat", "lng"]
+                            },
+                            "meta": {
+                              "bsonType": [
+                                "object",
+                                "array",
+                                "string",
+                                "double",
+                                "int",
+                                "long",
+                                "bool",
+                                "null"
+                              ]
+                            },
+                            "street": {
+                              "bsonType": ["null", "string"]
+                            }
+                          },
+                          "required": ["city", "geo", "meta"]
+                        }
+                      },
+                      "required": ["kind", "sp"]
+                    }
+                  ],
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "addr": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "city": {
+                          "bsonType": "string"
+                        },
+                        "geo": {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "lat": {
+                              "bsonType": "double"
+                            },
+                            "lng": {
+                              "bsonType": "double"
+                            }
+                          },
+                          "required": ["lat", "lng"]
+                        },
+                        "meta": {
+                          "bsonType": [
+                            "object",
+                            "array",
+                            "string",
+                            "double",
+                            "int",
+                            "long",
+                            "bool",
+                            "null"
+                          ]
+                        },
+                        "street": {
+                          "bsonType": ["null", "string"]
+                        }
+                      },
+                      "required": ["city", "geo", "meta"]
+                    },
+                    "items": {
+                      "bsonType": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "sku": {
+                            "bsonType": "string"
+                          }
+                        },
+                        "required": ["sku"]
+                      }
+                    },
+                    "kind": {
+                      "bsonType": "string"
+                    },
+                    "name": {
+                      "bsonType": "string"
+                    },
+                    "second": {
+                      "oneOf": [
+                        {
+                          "bsonType": "null"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "city": {
+                              "bsonType": "string"
+                            },
+                            "geo": {
+                              "additionalProperties": false,
+                              "bsonType": "object",
+                              "properties": {
+                                "lat": {
+                                  "bsonType": "double"
+                                },
+                                "lng": {
+                                  "bsonType": "double"
+                                }
+                              },
+                              "required": ["lat", "lng"]
+                            },
+                            "meta": {
+                              "bsonType": [
+                                "object",
+                                "array",
+                                "string",
+                                "double",
+                                "int",
+                                "long",
+                                "bool",
+                                "null"
+                              ]
+                            },
+                            "street": {
+                              "bsonType": ["null", "string"]
+                            }
+                          },
+                          "required": ["city", "geo", "meta"]
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["_id", "addr", "items", "kind", "name"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          },
+          "valueObject": {
+            "Address": {
+              "fields": {
+                "city": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                },
+                "geo": {
+                  "nullable": false,
+                  "type": {
+                    "entityKind": "valueObject",
+                    "entityName": "Geo",
+                    "kind": "valueObject",
+                    "namespaceId": "unbound",
+                    "plane": "storage"
+                  }
+                },
+                "meta": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/json@1",
+                    "kind": "scalar"
+                  }
+                },
+                "street": {
+                  "nullable": true,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            },
+            "Geo": {
+              "fields": {
+                "lat": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/double@1",
+                    "kind": "scalar"
+                  }
+                },
+                "lng": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/double@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            },
+            "Item": {
+              "fields": {
+                "sku": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "a2c31553bbb3d9c3f4b639e0c4a94a9251ee337211074aa0f081d825bc74da36"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

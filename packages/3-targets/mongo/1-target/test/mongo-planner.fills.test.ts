@@ -2,6 +2,7 @@ import type { ResolvedMigrationStatement } from '@internal/framework-components/
 import { describe, expect, it } from 'vitest';
 import type { PlannerProducedMongoMigration } from '../src/core/migrations/planner-produced-migration';
 import {
+  type CollectionSpec,
   contract,
   type FieldTypeSpec,
   NS,
@@ -17,7 +18,7 @@ const STRING: FieldTypeSpec = { codecId: 'mongo/string@1' };
 function users(
   seed: string,
   fields: Record<string, FieldTypeSpec>,
-  unique: readonly string[] = [],
+  unique: NonNullable<CollectionSpec['unique']> = [],
 ) {
   return contract(
     seed,
@@ -259,7 +260,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     ]);
   });
 
-  it('gives a new required field under a unique index no temporary value, and warns that applying will stop', () => {
+  it('gives a new required field under a unique index no temporary value, and warns that applying may stop', () => {
     const result = plan({
       from: origin,
       to: users('to', { code: STRING }, ['code']),
@@ -272,11 +273,54 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
         {
           kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
           summary: 'New required field "User.code" gets no value in the existing documents',
-          why: `A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it. ${NOT_FILLED('User.code')}`,
+          why: `A unique index covers it or a field inside it, and one temporary value in every document could break the index, so the documents already in the collection will not have the field, and building the index may stop the apply if more than one of them lacks it. ${NOT_FILLED('User.code')}`,
         },
       ],
     });
   });
+
+  it('gives a new required list no empty list when a unique index covers a field inside it', () => {
+    const items: FieldTypeSpec = { codecId: 'mongo/string@1', many: true };
+    const planWith = (unique: string) =>
+      plan({ from: origin, to: users('to', { items }, [unique]), schema: live });
+
+    expect(fills(planWith('items.sku'))).toEqual([]);
+    expect(warnings(planWith('items.sku'))).toMatchObject([
+      { summary: 'New required field "User.items" gets no value in the existing documents' },
+    ]);
+    expect(fills(planWith('items_old.sku'))).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'gives an empty list',
+      'sparse, with every key inside the list',
+      { keys: ['items.sku', 'items.qty'], sparse: true },
+      1,
+    ],
+    ['gives no empty list', 'sparse, on the list itself', { keys: ['items'], sparse: true }, 0],
+    [
+      'gives no empty list',
+      'sparse, with a key outside the list',
+      { keys: ['items.sku', 'email'], sparse: true },
+      0,
+    ],
+    [
+      'gives no empty list',
+      'filtered',
+      { keys: ['items.sku'], partialFilterExpression: { 'items.sku': { $gte: '' } } },
+      0,
+    ],
+  ] as const)(
+    '%s to a new required list when the unique index is %s',
+    (_, _index, unique, count) => {
+      const items: FieldTypeSpec = { codecId: 'mongo/string@1', many: true };
+      const result = plan({ from: origin, to: users('to', { items }, [unique]), schema: live });
+
+      expect(fills(result)).toHaveLength(count);
+      expect(warnings(result)).toHaveLength(1 - count);
+    },
+  );
 
   it('warns for each new required field whose type has no temporary value, and for none an optional field made required or a --backfill gives a value', () => {
     const backfill: ResolvedMigrationStatement = {

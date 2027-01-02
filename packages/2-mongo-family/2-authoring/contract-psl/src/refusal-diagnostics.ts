@@ -10,6 +10,7 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  MissingValueCause,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -39,6 +40,8 @@ export interface FieldSite {
 /** Where an index is written, and the index as the schema writes it, such as `@@index([email]) on model "User"`. */
 export interface IndexSite extends Site {
   readonly index: IndexNode;
+  /** Where each path into an embedded document is written, by the path. */
+  readonly pathSpans?: ReadonlyMap<string, PslSpan>;
   readonly label: string;
 }
 
@@ -84,9 +87,15 @@ function modelSitesOf(sites: SchemaSites, model: string): ModelSites {
   return modelSites;
 }
 
+function indexWithoutSite(model: string, position: number): InvariantError {
+  return new InvariantError(
+    `Index ${position + 1} of model "${model}" was refused, but its place in the schema was not found.`,
+  );
+}
+
 function indexSiteOf(sites: SchemaSites, model: string, position: number): IndexSite {
   const site = modelSitesOf(sites, model).indexes[position];
-  if (site === undefined) throw new InvariantError(`Index ${position} of "${model}" has a site.`);
+  if (site === undefined) throw indexWithoutSite(model, position);
   return site;
 }
 
@@ -188,6 +197,106 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'document-id': (model: string) =>
     `Model "${model}" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.`,
 };
+
+function atPath(site: IndexSite, path: string, code: string, message: string): PslDiagnostic {
+  return at({ source: site.source, span: site.pathSpans?.get(path) ?? site.span }, code, message);
+}
+
+function indexPathBlockedDiagnostic(
+  refusal: Extract<BuildRefusal, { kind: 'indexPathBlocked' }>,
+  site: IndexSite,
+): PslDiagnostic {
+  const { key, path, partPath, obstacle } = refusal;
+  const refused = (message: string) =>
+    atPath(
+      site,
+      path,
+      'PSL_INVALID_INDEX',
+      `Index field "${path}" on model "${key.model}": ${message}`,
+    );
+  switch (obstacle.kind) {
+    case 'notEmbedded':
+      return refused(
+        `"${partPath}" is not an embedded document. Index "${partPath}" itself, or a field of a composite type.`,
+      );
+    case 'anyValue': {
+      const wildcard = obstacle.wildcardFits
+        ? `, or index everything inside it with wildcard(${partPath})`
+        : '';
+      return refused(
+        `"${partPath}" can hold any value, so nothing can check that the path exists. Declare what it holds as a \`type\`${wildcard}.`,
+      );
+    }
+    case 'otherCollection':
+      return refused(
+        `"${partPath}" is stored in another collection. Put the index on model "${obstacle.model}".`,
+      );
+    default: {
+      const later: FutureCase = obstacle.kind;
+      throw new InvariantError(`An index path obstacle of kind "${later}" has no wording.`);
+    }
+  }
+}
+
+function missingValueCauseWording(cause: MissingValueCause): string {
+  switch (cause) {
+    case 'optional':
+      return 'is optional';
+    case 'list':
+      return 'is a list, which may be empty';
+    case 'nullableElements':
+      return 'is a list whose elements may be null';
+    default:
+      return 'may have no value';
+  }
+}
+
+type UniquePathRefusal = Extract<BuildRefusal, { kind: 'uniquePathMayLackValue' }>;
+
+function leaveOutWording({ leaveOutWith, textFilter, storedPaths }: UniquePathRefusal): string {
+  switch (leaveOutWith) {
+    case 'sparse':
+      return '`sparse: true`';
+    case 'filter':
+      return textFilter === undefined
+        ? `a \`filter\` that matches only documents with a value other than null in the stored ${storedPaths.length === 1 ? 'path' : 'paths'} ${storedPaths.map((path) => `"${path}"`).join(' and ')}`
+        : `\`filter: ${JSON.stringify(JSON.stringify(textFilter))}\``;
+    default:
+      throw new InvariantError(`"${leaveOutWith}" for a unique index has no wording.`);
+  }
+}
+
+/** Why a unique index fails when its path may have no value, and what to write instead. */
+function uniquePathAdvice(refusal: UniquePathRefusal): readonly [problem: string, edit: string] {
+  const { makeRequired, leaveOutWith } = refusal;
+  if (leaveOutWith !== undefined && makeRequired.length === 0) {
+    return [
+      'and MongoDB indexes a missing value as null, so two documents without one conflict',
+      `Leave them out with ${leaveOutWording(refusal)}`,
+    ];
+  }
+  const problem =
+    'so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter';
+  if (leaveOutWith === undefined) return [problem, 'Remove the index'];
+  const parts = makeRequired.map(({ path, elements }) =>
+    elements ? `the elements of "${path}"` : `"${path}"`,
+  );
+  return [
+    problem,
+    `Make ${parts.join(' and ')} required, and leave out documents with an empty list with ${leaveOutWording(refusal)}`,
+  ];
+}
+
+function uniquePathDiagnostic(refusal: UniquePathRefusal, site: IndexSite): PslDiagnostic {
+  const { key, path, partPath, cause } = refusal;
+  const [problem, edit] = uniquePathAdvice(refusal);
+  return atPath(
+    site,
+    path,
+    'PSL_INVALID_INDEX',
+    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${missingValueCauseWording(cause)}, ${problem}. ${edit}.`,
+  );
+}
 
 function validatorDiagnostic(
   refusal: MongoContractRefusal,
@@ -388,20 +497,30 @@ export function refusalDiagnostic(
       );
     }
     case 'indexFieldUnknown':
+    case 'indexPathBlocked':
+    case 'uniquePathMayLackValue':
     case 'indexShape':
     case 'indexScopeConflict':
     case 'indexDuplicate': {
       const { model, position } = refusal.key;
       const site = modelSitesOf(sites, model).indexes[position];
-      if (site === undefined)
-        throw new InvariantError(`Index ${position} of "${model}" has a site.`);
+      if (site === undefined) throw indexWithoutSite(model, position);
       switch (refusal.kind) {
-        case 'indexFieldUnknown':
-          return at(
+        case 'indexFieldUnknown': {
+          const { path, owner, fieldName } = refusal;
+          return atPath(
             site,
+            path,
             'PSL_INDEX_FIELD_NOT_FOUND',
-            `Index on model "${model}" references unknown field "${refusal.fieldName}"`,
+            path === fieldName
+              ? `Index on model "${model}" references unknown field "${fieldName}"`
+              : `Index on model "${model}" references unknown field "${path}": "${owner.name}" has no field "${fieldName}"`,
           );
+        }
+        case 'indexPathBlocked':
+          return indexPathBlockedDiagnostic(refusal, site);
+        case 'uniquePathMayLackValue':
+          return uniquePathDiagnostic(refusal, site);
         case 'indexShape':
           return at(
             site,
@@ -431,8 +550,7 @@ export function refusalDiagnostic(
     case 'indexNameDuplicate': {
       const { model, position } = refusal.key;
       const site = modelSitesOf(sites, model).indexes[position];
-      if (site === undefined)
-        throw new InvariantError(`Index ${position} of "${model}" has a site.`);
+      if (site === undefined) throw indexWithoutSite(model, position);
       return at(
         site,
         'PSL_INVALID_INDEX',

@@ -86,6 +86,7 @@ import {
 import {
   fieldSiteKey,
   type IndexSite,
+  isAboutRejectedCompositeField,
   isToldByAnother,
   type Prisma6Sites,
   type RefusalWords,
@@ -528,7 +529,7 @@ export function interpretPrisma6Documents(
   if (!built.ok) {
     const fallbackSourceId = input.documents[0]?.sourceId ?? 'schema.prisma';
     for (const refusal of built.failure.refusals) {
-      if (isToldByAnother(refusal)) continue;
+      if (isAboutRejectedCompositeField(refusal, sites) || isToldByAnother(refusal)) continue;
       diagnostics.push(refusalDiagnostic(refusal, sites, fallbackSourceId));
     }
   }
@@ -1917,7 +1918,7 @@ function clashingIndexes(
   attributes: readonly IndexAttribute[],
 ): ReadonlyMap<IndexAttribute, readonly IndexAttribute[]> {
   const writtenKey = (attribute: IndexAttribute) =>
-    JSON.stringify(attribute.fields.map((field) => [field.name, field.direction ?? null]));
+    JSON.stringify(attribute.fields.map((field) => [field.path, field.direction ?? null]));
   const clashes = new Map<IndexAttribute, readonly IndexAttribute[]>();
   for (const attribute of attributes) {
     const others = attributes.filter(
@@ -1926,6 +1927,16 @@ function clashingIndexes(
     if (others.length > 0) clashes.set(attribute, others);
   }
   return clashes;
+}
+
+function rootOfPath(path: string): string {
+  return path.split('.')[0] ?? path;
+}
+
+/** The stored name of each part of a path. Only the first part can differ from the name in the schema, because the reader refuses `@map` inside a composite type. */
+function storedNamesOnPath(build: ModelBuild, path: string): readonly string[] {
+  const [root = path, ...nested] = path.split('.');
+  return [build.storedNames.get(root) ?? root, ...nested];
 }
 
 /** A model's indexes as the builder takes them, with where each is written. */
@@ -1941,15 +1952,15 @@ function buildIndexes(
     attribute.map ??
     prisma6IndexName(
       build.collection,
-      attribute.fields.map((field) => build.storedNames.get(field.name) ?? field.name),
+      attribute.fields.flatMap((field) => storedNamesOnPath(build, field.path)),
       attribute.kind === 'unique',
     );
   for (const attribute of attributes) {
-    const names = attribute.fields.map((field) => field.name);
+    const names = attribute.fields.map((field) => rootOfPath(field.path));
     const usedBy: IgnoredFieldUse = {
       kind: 'index',
       text: build.uniqueFields.includes(attribute)
-        ? `@unique on field "${symbol.name}.${attribute.fields[0]?.name ?? ''}"`
+        ? `@unique on field "${symbol.name}.${attribute.fields[0]?.path ?? ''}"`
         : `@@${attribute.kind} on model "${symbol.name}"`,
       isNeededByRelation:
         attribute.kind === 'unique' && relationUniques.isNeeded(symbol.name, names),
@@ -2013,12 +2024,13 @@ function buildIndexes(
     }
     const text = attribute.kind === 'fulltext';
     const keys = attribute.fields.map((field) => [
-      field.name,
+      field.path,
       field.direction ?? (text ? 'text' : 1),
     ]);
     const index: IndexNode = {
       fields: Object.fromEntries(keys),
       options: { name, ...(attribute.kind === 'unique' ? { unique: true } : {}) },
+      ...(attribute.kind === 'unique' ? { nullsDistinct: false } : {}),
     };
     indexes.push({ index, sourceId, span: attribute.span, label: indexLabel(build, attribute) });
   }
@@ -2036,9 +2048,9 @@ function indexLabel(build: ModelBuild, attribute: IndexAttribute): string {
   const model = build.located.symbol.name;
   if (build.uniqueFields.includes(attribute)) {
     const [field] = attribute.fields;
-    return `@unique${sortOf(field?.direction)} on field "${model}.${field?.name ?? ''}"`;
+    return `@unique${sortOf(field?.direction)} on field "${model}.${field?.path ?? ''}"`;
   }
-  const fields = attribute.fields.map(({ name, direction }) => `${name}${sortOf(direction)}`);
+  const fields = attribute.fields.map(({ path, direction }) => `${path}${sortOf(direction)}`);
   return `@@${attribute.kind}([${fields.join(', ')}]) on model "${model}"`;
 }
 

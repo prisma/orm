@@ -146,6 +146,15 @@ function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): strin
   }
 }
 
+/** Whether the builder calls a composite type's field unknown only because the reader rejected it. The reader has then already reported the field and left it out of what it gave the builder. */
+export function isAboutRejectedCompositeField(refusal: BuildRefusal, sites: Prisma6Sites): boolean {
+  return (
+    refusal.kind === 'indexFieldUnknown' &&
+    refusal.owner.kind === 'valueObject' &&
+    sites.fields.has(fieldSiteKey(refusal.owner.name, refusal.fieldName))
+  );
+}
+
 /** Prisma 6 accepts such a name only for a collection: a name in its schema starts with a letter. */
 function unsupportedNameEdit({ key, name }: UnsupportedNameRefusal): string {
   return key.kind === 'collectionSettings'
@@ -190,6 +199,27 @@ export function refusalDiagnostic(
       return {
         code: 'PSL_DUPLICATE_STORED_NAME',
         message: `Fields "${model}.${refusal.firstField}" and "${model}.${refusal.key.field}" are both stored as "${refusal.storedName}". Prisma 6 refuses this too. Give each field its own stored name with @map.`,
+        sourceId: site.sourceId,
+        span: site.span,
+      };
+    }
+    case 'indexFieldUnknown':
+    case 'indexPathBlocked': {
+      const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
+      if (site === undefined) break;
+      const { code, problem } =
+        refusal.kind === 'indexFieldUnknown'
+          ? {
+              code: 'PSL_INDEX_FIELD_NOT_FOUND',
+              problem: `"${refusal.owner.name}" has no field "${refusal.fieldName}". Prisma 6 refuses this too. Correct the name.`,
+            }
+          : {
+              code: 'PSL_INVALID_INDEX',
+              problem: `"${refusal.partPath}" is not a composite type. Prisma 6 refuses this too. List "${refusal.partPath}" itself.`,
+            };
+      return {
+        code,
+        message: `${site.label} lists "${refusal.path}", but ${problem}`,
         sourceId: site.sourceId,
         span: site.span,
       };

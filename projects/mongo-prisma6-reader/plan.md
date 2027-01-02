@@ -15,7 +15,8 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do | In review, prisma/orm#31631 |
 | 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader | In review, prisma/orm#31644 |
 | 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
-| 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document | Not started |
+| 6a | `nested-indexes`, paths | TML-4397 | 2; [its spec](specs/nested-indexes.spec.md) | PSL, TypeScript and the reader describe an index on a field inside an embedded document | In progress |
+| 6b | `nested-indexes`, the filter | TML-4397 | 6a; slice 2b of the implied-indexes project | A unique index on a path with an optional part is accepted and gets the filter | Not started |
 | 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's | Not started |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed | Not started |
 
@@ -53,7 +54,12 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
-- Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
+- **6a and prisma/orm#31625:** `add-relation-indexes.ts` calls `defaultIndexNameOf` with the old parameters, so the merge won't compile at first.
+- **6b** also fills a new required list with `[]` when the filter of a unique index on a field inside it leaves an empty list out, as 6a does for `sparse: true`.
+- **Before GA, `nullsDistinct: false` becomes writable in PSL and TypeScript, also for a unique index on a path.** 6a gives it only to the Prisma 6 reader, and without it a team can't carry its plain unique index into a Prisma 8 schema. The project on implied indexes adds the option with `@unique` on an optional field (its slice 2b, TML-4460). 6b follows that slice, and tests the option on a path.
+- **Before GA, `contract emit` reports a filter that names a field by its schema name and not by its stored one,** such as `address.street` for `addr.street`. Today such an index enforces nothing, and nobody is told. The project on implied indexes has this in its slice 2a-2, which refuses a filter with a field name that no document of a managed collection has (TML-4560). It has to check paths too, and to say something for the other collections.
+- **Before GA, a pull request of its own refuses four index shapes that MongoDB never creates or that refuse documents:** hashed on a list or through one, unique and hashed, `sparse: true` beside a filter (the condition of a variant included), and `expireAfterSeconds` on several fields (TML-4487, TML-4744). After GA an accepted index can't be refused. The work was taken out of 6a and is kept as a patch.
+- `nested-indexes` has its [slice spec](specs/nested-indexes.spec.md), reviewed by an architect. `literal-defaults` starts with one, with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### After slice 7
 

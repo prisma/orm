@@ -16,8 +16,8 @@ import { prisma6Diagnostic } from './diagnostics';
 export type IndexDirection = 1 | -1;
 
 export interface IndexField {
-  /** The field's Prisma 6 name. */
-  readonly name: string;
+  /** The field's Prisma 6 name, or a path into a composite type, such as `address.city`. */
+  readonly path: string;
   /** The `sort:` the field names; `undefined` when it names none. */
   readonly direction: IndexDirection | undefined;
 }
@@ -49,15 +49,15 @@ function truncateToBytes(text: string, bytes: number): string {
 }
 
 /**
- * The name Prisma 6 gives an index without `map:`, as prisma-engines 6.19.3 `ConstraintNames` builds it: the collection, then the stored field names, joined by `_`, and `_key` for a unique index or `_idx` for any other, the part before the suffix cut to fit 127 bytes.
+ * The name Prisma 6 gives an index without `map:`, as prisma-engines 6.19.3 `ConstraintNames` builds it. It joins the collection and the stored field names with `_`; a path adds one name for each of its parts. It then adds `_key` for a unique index or `_idx` for any other. The text before the suffix is cut so that the whole fits 127 bytes.
  */
 export function prisma6IndexName(
   collection: string,
-  storedFields: readonly string[],
+  storedNameParts: readonly string[],
   unique: boolean,
 ): string {
   const suffix = unique ? '_key' : '_idx';
-  const joined = `${collection}_${storedFields.join('_')}`;
+  const joined = `${collection}_${storedNameParts.join('_')}`;
   const room = MAX_INDEX_NAME_BYTES - suffix.length;
   return `${utf8Length(joined) >= room ? truncateToBytes(joined, room) : joined}${suffix}`;
 }
@@ -166,39 +166,33 @@ function readFields(
   }
   const fields: IndexField[] = [];
   for (const element of listElements(expression)) {
-    const name = fieldNameOf(element);
-    if (name !== undefined) {
-      fields.push({ name, direction: undefined });
+    const fieldName = fieldNameOf(element);
+    if (fieldName !== undefined) {
+      fields.push({ path: fieldName, direction: undefined });
       continue;
     }
     const call = FunctionCallAst.cast(element.syntax);
-    const path = PathExprAst.cast(element.syntax)?.path() ?? call?.path() ?? [];
-    const [callee] = path;
-    if (path.length > 1 && (callee === undefined || !ctx.compositeFields.has(callee))) {
+    const names = PathExprAst.cast(element.syntax)?.path() ?? call?.path() ?? [];
+    const [callee] = names;
+    const path = names.join('.');
+    if (names.length > 1 && (callee === undefined || !ctx.compositeFields.has(callee))) {
       return unsupported(
         attribute,
-        `lists the dotted path "${path.join('.')}", but "${callee ?? ''}" is not a composite-type field of the model, and Prisma 6 refuses the path as an unknown field. List fields of the model by name.`,
+        `lists the dotted path "${path}", but "${callee ?? ''}" is not a composite-type field of the model, and Prisma 6 refuses the path as an unknown field. List fields of the model by name.`,
         nodePslSpan(element.syntax, ctx.sources),
         ctx,
       );
     }
-    if (path.length > 1) {
-      ctx.diagnostics.push(
-        prisma6Diagnostic(
-          'PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED',
-          `Index path "${path.join('.')}" reaches into a composite type; indexes on composite-type fields are not supported yet. Index a top-level field or remove the index. Either change also reaches the Prisma 6 app, whose \`db push\` builds its indexes from this schema.`,
-          ctx.sourceId,
-          nodePslSpan(element.syntax, ctx.sources),
-        ),
-      );
-      return undefined;
+    if (call === undefined && names.length > 1) {
+      fields.push({ path, direction: undefined });
+      continue;
     }
     if (call === undefined || callee === undefined) {
       return unsupported(attribute, EXPECTS_FIELDS, nodePslSpan(element.syntax, ctx.sources), ctx);
     }
     const sort = readSort(attribute, call.args(), ctx);
     if (sort === undefined) return undefined;
-    fields.push({ name: callee, direction: sort.direction });
+    fields.push({ path, direction: sort.direction });
   }
   return fields;
 }
@@ -288,5 +282,5 @@ export function parseFieldUnique(
     }
     return unsupported(attribute, unsupportedArgument(key), arg.span, ctx);
   }
-  return { kind: 'unique', fields: [{ name: fieldName, direction }], map, span: attribute.span };
+  return { kind: 'unique', fields: [{ path: fieldName, direction }], map, span: attribute.span };
 }

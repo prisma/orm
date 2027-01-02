@@ -1,0 +1,17 @@
+// use prisma-8
+
+model User {
+  id   ObjectId @id @map("_id")
+  name String
+
+  @@map("users")
+}
+
+model Shop {
+  id       ObjectId @id @map("_id")
+  authorId ObjectId
+  author   User     @relation(fields: [authorId], references: [id])
+
+  @@index([author.name])
+  @@map("shops")
+}

@@ -4,7 +4,10 @@ export type {
   BuildRefusal,
   BuildWarning,
   FieldKey,
+  IndexPathObstacle,
   IndexShapeRule,
+  MissingValueCause,
+  PartToMakeRequired,
   RefusalKey,
   RestatedFieldDifference,
 } from '../build-refusals';

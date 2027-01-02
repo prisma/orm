@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Declarative attribute specifications: composable argument combinators with typed inference"
-description: "Which arguments an attribute of the Prisma schema language takes is declared once, as an `AttributeSpec` built from a fixed set of combinators, and never parsed by hand. The type of the result follows from it. Values of a data type are read with `dataTypeValue`, and names, flags and references by their shape. Lists and objects are native literals; only Mongo's index filter is JSON in a string."
+description: "Which arguments an attribute of the Prisma schema language takes is declared once, as an `AttributeSpec` built from shared combinators and never parsed by hand. A family defines an argument type of its own for something that only it has. The type of the result follows from it. Values of a data type are read with `dataTypeValue`, and names, flags and references by their shape. Lists and objects are native literals; only Mongo's index filter is JSON in a string."
 x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
 ---
 
@@ -9,7 +9,7 @@ x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
 
 > This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
-**Status:** Accepted. Amended 2026-09-22: top-level extension-block member values are declared through this same combinator kit via block specs (`structBlock` / `mapBlock`), and the shared `jsonValue()` rule reads native JSON-compatible literals from the AST — see [ADR 262 — Block specs bind top-level block values](ADR%20262%20-%20Block%20specs%20bind%20top-level%20block%20values.md). Central spec discovery and language-server consumption, listed below as follow-up, are delivered by [ADR 249 — Central attribute-spec registry](ADR%20249%20-%20Central%20attribute-spec%20registry.md). Amended 2026-09-30: `dataTypeValue` types the arguments that take raw SQL (`@@index(where:)`, `@@index(expression:)`, `@@fullTextIndex(where:)`, `@@check(expression:)` and a policy's `using` and `withCheck`) — see [ADR 268 — Raw SQL is a value of the data type `sql/expression`](ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md). Amended 2026-10-20: a type-constructor argument that is a value, such as the length in `VarChar(255)`, is a database value, read by the same function as `dataTypeValue` — see ADR 254. Amended 2026-10-22: in both families an enum member is read with `enumMemberValue()` and a `@@base` value with `writtenScalar(str())`, and both are read into their codec by the cast rule — see the section "Enum members and discriminator values" of [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md#enum-members-and-discriminator-values).
+**Status:** Accepted. Amended 2026-09-22: top-level extension-block member values are declared through this same combinator kit via block specs (`structBlock` / `mapBlock`), and the shared `jsonValue()` rule reads native JSON-compatible literals from the AST — see [ADR 262 — Block specs bind top-level block values](ADR%20262%20-%20Block%20specs%20bind%20top-level%20block%20values.md). Central spec discovery and language-server consumption, listed below as follow-up, are delivered by [ADR 249 — Central attribute-spec registry](ADR%20249%20-%20Central%20attribute-spec%20registry.md). Amended 2026-09-30: `dataTypeValue` types the arguments that take raw SQL (`@@index(where:)`, `@@index(expression:)`, `@@fullTextIndex(where:)`, `@@check(expression:)` and a policy's `using` and `withCheck`) — see [ADR 268 — Raw SQL is a value of the data type `sql/expression`](ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md). Amended 2026-10-20: a type-constructor argument that is a value, such as the length in `VarChar(255)`, is a database value, read by the same function as `dataTypeValue` — see ADR 254. Amended 2026-10-22: in both families an enum member is read with `enumMemberValue()` and a `@@base` value with `writtenScalar(str())`, and both are read into their codec by the cast rule — see the section "Enum members and discriminator values" of [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md#enum-members-and-discriminator-values). Amended 2027-01-02: a family may define an argument type of its own — see [Argument types of a family](#argument-types-of-a-family).
 Amended by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md): `@default` offers only the functions that lower to a database default, and `@onCreate(fn())` and `@onUpdate(fn())` are specs whose `funcCall` arms are the generator functions bound to the field's codec.
 **Date:** 2026-06-29
 **Accepted:** 2026-08-27
@@ -54,7 +54,7 @@ The same declarative shape is intended to become the source for language-tooling
 
 ## Decision
 
-Field- and model-level PSL attributes are described by family-owned declarative `AttributeSpec` values composed from a fixed kit of argument combinators in `psl-parser`. A shared `interpretAttribute` engine binds positional and named arguments, invokes each combinator against the parser's existing AST, applies optional defaults and cross-argument refinement, and returns a spec-derived output value or diagnostics.
+Field- and model-level PSL attributes are described by family-owned declarative `AttributeSpec` values composed from a shared kit of argument combinators in `psl-parser`, and from argument types a family defines itself for what only it has. A shared `interpretAttribute` engine binds positional and named arguments, invokes each combinator against the parser's existing AST, applies optional defaults and cross-argument refinement, and returns a spec-derived output value or diagnostics.
 
 The SQL and Mongo family interpreters are the first consumers. They define their built-in specs locally and pass them explicitly to `interpretAttribute`; contributed SQL model attributes may provide their own specs through the existing contribution mechanism. A central registry for all built-in specs and language-server consumption are not part of this implementation.
 
@@ -193,7 +193,16 @@ const baseSpec = modelAttribute('base', {
 
 `oneOf(entityRef(expected), identifier())` prefers a checked identity and otherwise returns an unchecked name, without leaking failed-alternative diagnostics.
 
-The current kit does not provide a document-path scope or include a codec reference combinator. Those would be separate additions if a future consumer requires them.
+The kit has no combinator for a path into a document, because only MongoDB has such paths: the Mongo family defines that argument type itself. It has none for a reference to a codec either.
+
+### Argument types of a family
+
+A family defines an argument type of its own, by the `ArgType` interface, for something that only this family has. It stays in the family's package, and the kit doesn't change for it. It reads the parser's AST and reports diagnostics as a combinator of the kit does, so the engine, `oneOf` and `funcCall` take it like any other. Its `kind` is one that the framework has, and the binder and the editor treat it as that kind: `indexFieldRef` has the kind `fieldRef`, so they complete and check a field name there. A family can't add a kind.
+
+- **MongoDB:** `indexFieldRef` and `wildcardScope` read a path into an embedded document, such as `address.city` in `@@index([address.city])`. They extend `fieldRef` and `identifier`.
+- **SQL:** `nullLiteral` reads a written `null` as a default or a list element, and keeps its place in the schema. Its kind is `null`.
+
+Something that more than one family needs belongs in the kit.
 
 ### Native collections
 
@@ -286,25 +295,26 @@ The number arm is `numLiteral()`, not `num()`. `num()` yields a JavaScript numbe
 
 ### Mongo index elements
 
-Mongo constructs its index field-element grammar from the declaring model's field names:
+Mongo composes the elements of an index from the kit and its own argument types for a path:
 
 ```ts
-const sortSig = {
-  documentation: 'Selects an index field with an explicit sort direction.',
-  named: { sort: { type: oneOf(identifier('Asc'), identifier('Desc')), documentation: 'The index order for this field: `Asc` or `Desc`.' } },
-} satisfies FuncCallSig;
-
 const indexFieldElement = oneOf(
-  fieldRef(),
+  indexFieldRef(),
   funcCall('wildcard', {
-    documentation: 'Indexes document fields using a wildcard index.',
-    positional: [{ key: 'scope', type: optional(identifier()), documentation: 'The field path to index recursively. Omit for all document fields.' }],
+    documentation: 'Indexes document fields using a MongoDB wildcard index.',
+    positional: [{ key: 'scope', type: optional(wildcardScope()), documentation: 'The field path to index recursively. Omit to index all document fields.' }],
   }),
-  ...fieldNames.map((name) => funcCall(name, sortSig)),
+  funcCall('sort', {
+    documentation: 'Selects an index field with an explicit sort direction.',
+    positional: [
+      { key: 'field', type: indexFieldRef(), documentation: 'The field to index.' },
+      { key: 'direction', type: oneOf(identifier('Asc'), identifier('Desc')), documentation: 'The index order for this field: `Asc` or `Desc`.' },
+    ],
+  }),
 );
 ```
 
-This composition covers bare fields, sorted field calls, and wildcard calls without dedicated `sortedFieldRef` or `wildcardPath` combinators.
+This covers a field, a path into an embedded document, a sorted field and a wildcard without a dedicated combinator for `sort(...)` or `wildcard(...)`.
 
 ---
 
@@ -389,7 +399,11 @@ The current implementation is sufficient for interpreter consumption but not yet
 
 **Keep an unpinned raw function-call parser.** Rejected because it accepts names and argument shapes before the owning registry has described them, forcing validation back into lowering. Pinned typed calls reject unknown names and malformed arguments at the grammar boundary.
 
-**Add bespoke sorted-field and wildcard-path combinators.** Rejected because model-specific `funcCall` arms compose those shapes from the existing kit.
+**Add a bespoke sorted-field combinator.** Rejected because a `funcCall` arm composes `sort(...)` from the existing kit.
+
+**Read the scope of a wildcard with `identifier()` alone.** This ADR first rejected a wildcard-path combinator, because `funcCall` and `identifier()` seemed to cover `wildcard(...)`. `funcCall` still reads the call. But `identifier()` reads one name, so it refuses `wildcard(address.meta)`, and a wildcard over a field inside an embedded document has to name a path. The Mongo family's `wildcardScope` reads both, and the kit stays as it was.
+
+**Put every argument type in the kit.** This ADR first said so: the kit was fixed, and a path into a document would have been an addition to it. Rejected because the framework would then hold the syntax of one family, which no other can use.
 
 **Use quoted strings for lists and records.** Rejected for known structure because native literals preserve AST structure, spans, diagnostics, and future completion opportunities. Quoted JSON remains only for an opaque object.
 

@@ -680,7 +680,9 @@ describe('mongo contract builder', () => {
         target: mongoTargetPack,
         models: { Comment },
       }),
-    ).toThrow('Model "Comment" defines indexes but has no collection to attach them to.');
+    ).toThrow(
+      'Model "Comment" defines indexes but has no collection to attach them to. If another model embeds "Comment", write its indexes there, as a path through the relation: index({ \'<relation>.<field>\': 1 }).',
+    );
     expect(() =>
       defineContract({
         family: mongoFamilyPack,

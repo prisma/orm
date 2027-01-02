@@ -86,7 +86,13 @@ export function buildMongoContractFromDefinition(
     refusals,
     warnings,
   });
-  const collections = buildCollections({ models, variantValues, refusals });
+  const collections = buildCollections({
+    models,
+    valueObjects: definition.valueObjects,
+    variantValues,
+    lookups,
+    refusals,
+  });
   checkValueObjectExecutionDefaults(definition.valueObjects, refusals);
   const executionDefaults = buildExecutionDefaults({
     models,

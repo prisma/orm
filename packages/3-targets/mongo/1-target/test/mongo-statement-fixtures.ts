@@ -75,14 +75,33 @@ export interface EnumSpec {
   readonly members: Readonly<Record<string, unknown>>;
 }
 
+export interface UniqueSpec {
+  readonly keys: readonly string[];
+  readonly sparse?: true;
+  readonly partialFilterExpression?: Readonly<Record<string, unknown>>;
+}
+
 export interface CollectionSpec {
-  readonly unique?: readonly string[];
+  /** Each unique index: its one key, or its keys and options. */
+  readonly unique?: readonly (string | UniqueSpec)[];
   readonly required?: readonly string[];
   readonly control?: ControlPolicy;
   readonly timeField?: string;
   readonly collation?: MongoCollationOptionsInput;
   /** The validator's whole `$jsonSchema`, in place of the one `required` gives. */
   readonly jsonSchema?: Record<string, unknown>;
+}
+
+function uniqueIndexesOf({ unique = [] }: CollectionSpec) {
+  return unique.map((each) => {
+    const { keys, ...options } = typeof each === 'string' ? { keys: [each] } : each;
+    return {
+      name: keys.map((field) => `${field}_1`).join('_'),
+      keys: keys.map((field) => ({ field, direction: 1 as const })),
+      unique: true,
+      ...options,
+    };
+  });
 }
 
 export function jsonSchema(fields: readonly string[]) {
@@ -267,11 +286,7 @@ export function contract(
               Object.entries(collections).map(([name, spec]) => [
                 name,
                 new MongoCollection({
-                  indexes: (spec.unique ?? []).map((field) => ({
-                    name: `${field}_1`,
-                    keys: [{ field, direction: 1 as const }],
-                    unique: true,
-                  })),
+                  indexes: uniqueIndexesOf(spec),
                   ...(validatorJsonSchemaOf(spec) === undefined
                     ? {}
                     : {
@@ -308,10 +323,7 @@ export function schemaCollection(
 ): MongoSchemaCollection {
   return new MongoSchemaCollection({
     name,
-    indexes: (spec.unique ?? []).map(
-      (field) =>
-        new MongoSchemaIndex({ name: `${field}_1`, keys: [{ field, direction: 1 }], unique: true }),
-    ),
+    indexes: uniqueIndexesOf(spec).map((index) => new MongoSchemaIndex(index)),
     ...(validatorJsonSchemaOf(spec) === undefined
       ? {}
       : {

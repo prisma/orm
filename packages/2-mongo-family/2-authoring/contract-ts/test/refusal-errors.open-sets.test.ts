@@ -92,7 +92,7 @@ describe('refusalError for a value a later release adds', () => {
           }).message,
       ),
     ).toEqual([
-      'Model "User" defines indexes but has no collection to attach them to.',
+      'Model "User" defines indexes but has no collection to attach them to. If another model embeds "User", write its indexes there, as a path through the relation: index({ \'<relation>.<field>\': 1 }).',
       'Model "User" defines collectionOptions but has no collection to attach them to.',
       'Model "User" defines controlPolicy but has no collection to attach it to.',
       'Model "User" defines shardKey but has no collection to attach them to.',
