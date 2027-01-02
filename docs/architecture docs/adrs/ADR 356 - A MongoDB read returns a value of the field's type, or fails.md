@@ -102,7 +102,7 @@ await db.orm.posts.include('author').all();
 - **If the key itself is missing, `null` or of another type, and the read fetched it,** the error is about the key, because that is what has to be repaired.
 - **The same read without the include works.**
 
-[^POS-42505]: **POS-42505.** An optional to-one relation must be accepted over a required key. *Applies to:* MongoDB, in a Prisma schema, in TypeScript and in a Prisma 6 schema. Not SQL, where a foreign key guarantees the related row. Not the reverse, a required relation over an optional key, which is refused on every database.
+[^POS-42505]: **POS-42505.** An optional to-one relation must be accepted over a required key. *Applies to:* MongoDB, in a Prisma schema, in TypeScript and in a Prisma 6 schema. Not SQL, where a foreign key, if the database has one, guarantees the related row. Not the reverse, a required relation over an optional key, which is refused on every database.
 
 ## The failure
 
