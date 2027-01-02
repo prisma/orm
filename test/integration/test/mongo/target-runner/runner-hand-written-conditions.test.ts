@@ -162,29 +162,6 @@ describe('a validator change of a migration, over a condition somebody added by 
     },
   );
 
-  it('stops at a migration that drops a condition which an earlier run added, until the printed line has removed it', async () => {
-    await createUsers({ $jsonSchema: usersSchema({}) });
-    const first = await run([setsRule], usersContract(name), migration);
-    expect(first.ok, JSON.stringify(first)).toBe(true);
-    const drops = () =>
-      run([usersValidatorChange(both)], usersContract(both), {
-        dirName: '20270201T0000_drop_rule',
-      });
-
-    const failure = failureOf(await drops());
-
-    expect(failure).toMatchObject({
-      code: 'MIGRATION.PRECHECK_FAILED',
-      meta: { removedConditions: { migration: '20270201T0000_drop_rule', conditions: ['$expr'] } },
-    });
-    expect(await validatorOf()).toEqual(withRule);
-
-    await db().command({ collMod: 'users', validator: { $jsonSchema: usersSchema(name) } });
-    const result = await drops();
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
-  });
-
   it("gives no advice to change an extension's migration", async () => {
     await createUsers(withRule);
 

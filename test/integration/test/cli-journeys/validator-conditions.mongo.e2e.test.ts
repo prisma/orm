@@ -338,6 +338,32 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(outputOf(verified)).toContain('users/validator:$expr');
   });
 
+  it('stops at a migration that drops a condition an earlier, deployed one set, and goes on after the line that removes it', async () => {
+    const { ctx, db, validator, emit } = await newProject('validator_drop_later');
+    await rewrite(ctx, await planned(ctx, 'initial'), (source) =>
+      source.replace(
+        /(createCollection\('users', \{\s*validator: \{)/,
+        (start) => `${start} $expr: { $ne: ['$name', 'root'] },`,
+      ),
+    );
+    const deployed = await runMigrate(ctx);
+    expect(deployed.exitCode, outputOf(deployed)).toBe(0);
+    const withRule = await validator();
+    expect(Object.keys(withRule).sort()).toEqual(['$expr', '$jsonSchema']);
+    await emit('  note String?');
+    await planned(ctx, 'drop_rule');
+
+    const stopped = await runMigrate(ctx);
+
+    expect(stopped.exitCode, outputOf(stopped)).not.toBe(0);
+    expect(outputOf(stopped)).toContain('would remove the condition $expr');
+    expect(await validator()).toEqual(withRule);
+    await paste(db, commandsIn(outputOf(stopped))[1] ?? '');
+    const finished = await runMigrate(ctx);
+    expect(finished.exitCode, outputOf(finished)).toBe(0);
+    expect(Object.keys(await validator())).toEqual(['$jsonSchema']);
+  });
+
   it('brings a new database past a migration that drops the condition an earlier one sets', async () => {
     const { ctx, validator, emit } = await newProject('validator_migrate_new');
     const initial = await planned(ctx, 'initial');

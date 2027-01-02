@@ -282,7 +282,7 @@ describe('diffMongoSchemas', () => {
         );
         const [issue] = [...failures, ...warnings];
         expect(issue?.explanation?.text).toContain(text);
-        expect(issue?.explanation?.text.includes('db update removes')).toBe(policy === 'managed');
+        expect(issue?.explanation?.text.includes('db update deletes')).toBe(policy === 'managed');
       },
     );
 
