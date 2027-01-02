@@ -17,7 +17,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
 | A2 | A collection's documents are derived in one place | TML-2961 | A1 | Part of B1, #31647 |
 | A3 | Two validators are compared by shape, not by position | TML-4155 | | Dropped, #31652 closed |
-| A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
+| A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | #31620 | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | After GA |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | In review, #31647 |
@@ -30,7 +30,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | B5 | A plan asks about an `@ignore` field before it is lost | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: A1, B1 (with A2), B3.1, A4, the other parts of B3, A5, B4, B5, B6. A6 comes after MongoDB is Generally Available. The format comes early because it carries the most risk and other projects wait for it.
+One implementer works at a time, because the machine is shared; only A4 may run beside another slice. Order: A1, B1 (with A2), B3.1, B3.2, B3.3, the other parts of B3, A5, B4, B5, B6. B3.2 and B3.3 come right after B3.1, because both change hashes and have to be in before MongoDB is Generally Available. A4 starts as soon as #31620 has merged, whichever of them is being built. A6 comes after MongoDB is Generally Available. The format comes early because it carries the most risk and other projects wait for it.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -173,3 +173,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2027-01-02: `Int`, `BigInt` and `Float` accept every number that the type holds exactly, stored as an `int`, a `long` or a `double`. Before, only an `int` was to be accepted beside the written type. But the JavaScript driver stores 3000000000 as a `double`, and programs in Java and Go store every 64-bit integer as a `long`. This can't be added after GA.
 - 2027-01-02: B3 was split into five parts with a pull request each. The validator isn't derived from `documentShapes`, because no user would see it and a test compares the two, and `kind` stays optional. A6 moved behind GA, because it moves no hash.
 - 2027-01-02: B2 was dropped. Prisma's own collections keep the contract and the validators that 8.0.1 released. ADR 339 asks that released hashes stay, a second migration would give users nothing, and `db verify` would fail on every database until it has run. Nothing emits that contract in a build or on a user's machine. When these collections next change for a reason of their own, that migration takes the new form along.
+- 2027-01-02: `Time` and `Duration` (B3.2), then the order of variants (B3.3), come right after B3.1, because they change hashes and have to be in before MongoDB is Generally Available. A4 no longer waits for a part of B3.

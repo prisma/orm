@@ -262,7 +262,7 @@ Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none —
 
 **ADR**
 
-- [ADR 367: The validator of a MongoDB collection accepts what the contract's types hold](../../../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md): Prisma derives a strict, closed `$jsonSchema` validator for every managed MongoDB collection, except from a Prisma 6 schema. An `Int`, `BigInt` or `Float` field accepts an `int`, a `long` or a `double` if its type holds the value exactly, and a data type declares such values. The first branch of a field's `anyOf` names the BSON type that Prisma writes. Lists are required, and each root model has a branch in name order. All of it is in the storage hash.
+- [ADR 367: The validator of a MongoDB collection accepts what the contract's types hold](../../../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md): Prisma derives a strict, closed `$jsonSchema` validator for every managed MongoDB collection, except from a Prisma 6 schema. An `Int`, `BigInt` or `Float` field accepts an `int`, a `long` or a `double` if its type holds the value exactly, and a data type declares such values. The first branch of a field's `anyOf` names the BSON type that Prisma writes. List fields are required, and each root model has a branch in name order. All of it is in the storage hash.
 
 **Design Doc**
 
