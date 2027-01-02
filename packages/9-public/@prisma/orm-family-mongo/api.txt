@@ -2203,12 +2203,15 @@
 ./query-ast/execution: interface MongoQueryPlan, readonly required property collection: string
 ./query-ast/execution: interface MongoQueryPlan, readonly required property command: Command
 ./query-ast/execution: interface MongoQueryPlan<Row = unknown, Command extends AnyMongoCommand = AnyMongoCommand> extends QueryPlan<Row>
+./query-ast/execution: interface MongoRelationField
+./query-ast/execution: interface MongoRelationField, readonly optional property codecId?: string
+./query-ast/execution: interface MongoRelationField, readonly required property name: string
+./query-ast/execution: interface MongoRelationField, readonly required property storedName: string
 ./query-ast/execution: interface MongoRequiredRelation
-./query-ast/execution: interface MongoRequiredRelation, readonly required property keyField: string
-./query-ast/execution: interface MongoRequiredRelation, readonly required property referencedField: string
+./query-ast/execution: interface MongoRequiredRelation, readonly required property keyFields: readonly MongoRelationField[]
+./query-ast/execution: interface MongoRequiredRelation, readonly required property referencedFields: readonly MongoRelationField[]
 ./query-ast/execution: interface MongoRequiredRelation, readonly required property relatedModel: string
 ./query-ast/execution: interface MongoRequiredRelation, readonly required property relation: string
-./query-ast/execution: interface MongoRequiredRelation, readonly required property storedKeyField: string
 ./query-ast/execution: interface MongoStageRewriterContext
 ./query-ast/execution: interface MongoStageRewriterContext, optional property aggExpr?: MongoAggExprRewriter
 ./query-ast/execution: interface MongoStageRewriterContext, optional property filter?: MongoFilterRewriter
@@ -2975,12 +2978,15 @@
 ./query-ast: interface MongoQueryPlan, readonly required property collection: string
 ./query-ast: interface MongoQueryPlan, readonly required property command: Command
 ./query-ast: interface MongoQueryPlan<Row = unknown, Command extends AnyMongoCommand = AnyMongoCommand> extends QueryPlan<Row>
+./query-ast: interface MongoRelationField
+./query-ast: interface MongoRelationField, readonly optional property codecId?: string
+./query-ast: interface MongoRelationField, readonly required property name: string
+./query-ast: interface MongoRelationField, readonly required property storedName: string
 ./query-ast: interface MongoRequiredRelation
-./query-ast: interface MongoRequiredRelation, readonly required property keyField: string
-./query-ast: interface MongoRequiredRelation, readonly required property referencedField: string
+./query-ast: interface MongoRequiredRelation, readonly required property keyFields: readonly MongoRelationField[]
+./query-ast: interface MongoRequiredRelation, readonly required property referencedFields: readonly MongoRelationField[]
 ./query-ast: interface MongoRequiredRelation, readonly required property relatedModel: string
 ./query-ast: interface MongoRequiredRelation, readonly required property relation: string
-./query-ast: interface MongoRequiredRelation, readonly required property storedKeyField: string
 ./query-ast: interface MongoStageRewriterContext
 ./query-ast: interface MongoStageRewriterContext, optional property aggExpr?: MongoAggExprRewriter
 ./query-ast: interface MongoStageRewriterContext, optional property filter?: MongoFilterRewriter

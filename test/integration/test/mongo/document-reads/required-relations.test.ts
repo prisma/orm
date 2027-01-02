@@ -59,8 +59,13 @@ const Sale = model('Sale', {
   fields: { id: id(), sellerCode: field.scalar(type.String()) },
   relations: { seller: rel.belongsTo(Person, { from: 'sellerCode', to: 'code' }) },
 });
+const Comment = model('Comment', {
+  collection: 'comments',
+  fields: { id: id(), authorId: field.scalar(type.String()) },
+  relations: { author: rel.belongsTo(User, { from: 'authorId', to: 'id' }) },
+});
 const contract = defineContract({
-  models: { User, Party, Person, Company, Post, Sale, Profile },
+  models: { User, Party, Person, Company, Post, Sale, Profile, Comment },
 });
 
 let replSet: MongoMemoryReplSet;
@@ -100,9 +105,9 @@ const related = {
   collection: 'posts',
   path: 'author_id',
   relation: 'author',
-  keyField: 'authorId',
+  keyFields: ['authorId'],
   relatedModel: 'User',
-  referencedField: 'id',
+  referencedFields: ['id'],
 };
 const named = { ...related, documentId: postId.toHexString() };
 
@@ -200,6 +205,19 @@ describe('an include of a required relation whose document is gone', () => {
     );
 
     expect(error.details).toEqual(named);
+  });
+
+  it('says that the types differ when the key can never equal the id', async () => {
+    await stored('users').insertOne({ _id: authorId, name: 'Ada' });
+    await stored('comments').insertOne({ authorId: authorId.toHexString() });
+
+    const error = await failureOf(database().orm.comments.include('author').first());
+
+    expect(error.details).toMatchObject({ relation: 'author', path: 'authorId' });
+    expect(error.nextActions.map(({ label }) => label)).toEqual([
+      'Give authorId and the id of User the same type, in the schema and in the stored documents. One is stored as string and the other as objectId, which are never equal, so this include fails for every document',
+      'Leave the include out of the read',
+    ]);
   });
 
   it('fails updateAll after the write, and says that the write is stored', async () => {

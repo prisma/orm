@@ -6,10 +6,12 @@ import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import type {
   MongoCodecLookup,
   MongoFieldShape,
+  MongoRelationField,
   MongoRequiredRelation,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import { bsonClassTag } from '@internal/mongo-value';
+import { assertDefined } from '@internal/utils/assertions';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -154,15 +156,68 @@ function nextActionsFor(
   }
 }
 
+const NUMBER_TYPES: ReadonlySet<string> = new Set(['int', 'long', 'double', 'decimal']);
+
+const COMPARE_TYPES: NextAction = {
+  kind: 'edit-file',
+  label:
+    'If the include fails for every document, compare the types of the two fields of the relation: of values of different types, only numbers can be equal',
+};
+
 const OTHER_MODEL_HINT =
   ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+
+/** What the types of the two fields say about a relation that found no document. `isHopeless` means that no document can ever match. */
+function adviceOnTypes(
+  { keyFields, relatedModel, referencedFields }: MongoRequiredRelation,
+  registry: MongoCodecLookup,
+): { readonly isHopeless: boolean; readonly action: NextAction } | undefined {
+  let isCertain = true;
+  for (const [index, key] of keyFields.entries()) {
+    const referenced = referencedFields[index];
+    const keyTypes = comparedTypes(key, registry);
+    const referencedTypes = comparedTypes(referenced, registry);
+    if (referenced === undefined || keyTypes === undefined || referencedTypes === undefined) {
+      isCertain = false;
+      continue;
+    }
+    if (keyTypes.some((type) => referencedTypes.includes(type))) continue;
+    return {
+      isHopeless: true,
+      action: {
+        kind: 'edit-file',
+        label: `Give ${key.name} and the ${referenced.name} of ${relatedModel} the same type, in the schema and in the stored documents. One is stored as ${keyTypes.join(' or ')} and the other as ${referencedTypes.join(' or ')}, which are never equal, so this include fails for every document`,
+      },
+    };
+  }
+  return isCertain ? undefined : { isHopeless: false, action: COMPARE_TYPES };
+}
+
+/** The BSON types that a field is stored as, where MongoDB compares all numbers by value. Undefined if they are not known, or if one is a list, because `$lookup` compares its elements. */
+function comparedTypes(
+  field: MongoRelationField | undefined,
+  registry: MongoCodecLookup,
+): readonly string[] | undefined {
+  const dataType = field?.codecId === undefined ? undefined : registry.get(field.codecId)?.dataType;
+  if (dataType === undefined || !isMongoDataType(dataType)) return undefined;
+  const { bsonTypes } = dataType.mongo;
+  if (bsonTypes.length === 0 || bsonTypes.includes('array')) return undefined;
+  return [...new Set(bsonTypes.map((type) => (NUMBER_TYPES.has(type) ? 'number' : type)))];
+}
 
 /** The error for the document at `location` when its required relation was included and the related document does not exist. Its `path` is the stored name of the field that holds the key, because the document has no field for the relation itself. */
 function missingRelatedFailure(
   location: DocumentLocation,
   requiredRelation: MongoRequiredRelation,
+  registry: MongoCodecLookup,
 ) {
-  const { relation, keyField, storedKeyField, relatedModel, referencedField } = requiredRelation;
+  const { relation, relatedModel } = requiredRelation;
+  const [firstKey] = requiredRelation.keyFields;
+  assertDefined(firstKey, `Required relation ${relation} has a key field`);
+  const keyFields = requiredRelation.keyFields.map(({ name }) => name);
+  const referencedFields = requiredRelation.referencedFields.map(({ name }) => name);
+  const key = keyFields.join(' and ');
+  const referenced = referencedFields.join(' and ');
   const { collection, idShape, storedId } = location;
   const documentId = describeDocumentId(storedId);
   const ofDocument =
@@ -171,7 +226,8 @@ function missingRelatedFailure(
     kind: 'edit-file',
     label: 'To learn which document it is, add its id to the select and read again',
   };
-  const nextActions: readonly NextAction[] = [
+  const onTypes = adviceOnTypes(requiredRelation, registry);
+  const repairs: readonly NextAction[] = [
     ...(idShape === undefined ? [addId] : []),
     {
       kind: 'edit-file',
@@ -179,24 +235,26 @@ function missingRelatedFailure(
     },
     {
       kind: 'user-choice',
-      label: isInDocumentId(storedKeyField)
+      label: requiredRelation.keyFields.some(({ storedName }) => isInDocumentId(storedName))
         ? `Repair the data: store the ${relatedModel} that belongs to the document, or delete the document`
-        : `Repair the data: restore the ${relatedModel}, set ${keyField} to the ${referencedField} of the right ${relatedModel}, or delete the document`,
+        : `Repair the data: restore the ${relatedModel}, set ${key} to the ${referenced} of the right ${relatedModel}, or delete the document`,
     },
-    LEAVE_OUT_INCLUDE,
   ];
+  const nextActions = onTypes?.isHopeless
+    ? [onTypes.action, LEAVE_OUT_INCLUDE]
+    : [...repairs, LEAVE_OUT_INCLUDE, ...(onTypes === undefined ? [] : [onTypes.action])];
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
-      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${referencedField} equals the document's ${keyField}. If other models share collection '${collection}', this may be a document of one of them, which needs no ${relatedModel}.`,
+      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${referenced} equals the document's ${key}. If other models share collection '${collection}', this may be a document of one of them, which needs no ${relatedModel}.`,
       {
         collection,
-        path: storedKeyField,
+        path: firstKey.storedName,
         ...ifDefined('documentId', documentId),
         relation,
-        keyField,
+        keyFields,
         relatedModel,
-        referencedField,
+        referencedFields,
       },
     ),
     { nextActions },
@@ -562,6 +620,6 @@ export async function decodeMongoRow(
   }
   // Checked last, because a missing or wrong key also finds no related document, and then the error should be about the key.
   const [firstMissing] = missingRelated;
-  if (firstMissing !== undefined) throw missingRelatedFailure(location, firstMissing);
+  if (firstMissing !== undefined) throw missingRelatedFailure(location, firstMissing, registry);
   return out;
 }

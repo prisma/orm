@@ -26,6 +26,7 @@ import {
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
   type MongoModelsMap,
+  modelAndBasesOf,
   mongoFillsDocumentId,
   mongoModelsOf,
   ownDocumentIdFieldOf,
@@ -46,6 +47,7 @@ import type {
   MongoPreparable,
   MongoQueryExecutor,
   MongoQueryPlan,
+  MongoRelationField,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import {
@@ -361,6 +363,23 @@ function modelOf(contract: MongoContract, modelName: string): ContractModel<Mong
   return model;
 }
 
+/** What a read needs to know of a field that a relation compares. The model of `names` can have inherited it. */
+function relationField(
+  contract: MongoContract,
+  names: ModelStoredNames,
+  fieldName: string,
+): MongoRelationField {
+  const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
+  const type = [...modelAndBasesOf(models, names.modelName)]
+    .map((model) => model.fields[fieldName])
+    .find((field) => field !== undefined)?.type;
+  return {
+    name: fieldName,
+    storedName: storedNameOfCallerField(names, fieldName),
+    ...ifDefined('codecId', type?.kind === 'scalar' ? type.codecId : undefined),
+  };
+}
+
 function resolveCollectionName(model: ContractModel<MongoModelStorage>, modelName: string): string {
   return model.storage.collection ?? modelName;
 }
@@ -635,7 +654,12 @@ export class MongoCollectionImpl<
       );
     }
 
-    const storedKeyField = storedNameOfCallerField(this.#storedNames(), localField);
+    const key = relationField(this.#contract, this.#storedNames(), localField);
+    const referenced = relationField(
+      this.#contract,
+      modelStoredNamesOf(this.#contract, targetModelName),
+      foreignField,
+    );
     const isRequired =
       (ref.cardinality === 'N:1' || ref.cardinality === '1:1') && ref.nullable === false;
     const includeExpr: MongoIncludeExpr = {
@@ -645,21 +669,17 @@ export class MongoCollectionImpl<
       targetModel,
       variantFilter: variantFilterOf(this.#contract, targetModelName),
       from: resolveCollectionName(targetModel, targetModelName),
-      localField: storedKeyField,
-      foreignField: storedNameOfCallerField(
-        modelStoredNamesOf(this.#contract, targetModelName),
-        foreignField,
-      ),
+      localField: key.storedName,
+      foreignField: referenced.storedName,
       cardinality: ref.cardinality,
       ...ifDefined(
         'requiredRelation',
         isRequired
           ? {
               relation: relationName,
-              keyField: localField,
-              storedKeyField,
+              keyFields: [key],
               relatedModel: targetModelName,
-              referencedField: foreignField,
+              referencedFields: [referenced],
             }
           : undefined,
       ),

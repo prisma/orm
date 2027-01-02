@@ -407,10 +407,9 @@ describe('compileMongoQuery', () => {
   it('describes what a required relation joins as required, with what its failure names', () => {
     const requiredRelation = {
       relation: 'author',
-      keyField: 'authorId',
-      storedKeyField: 'authorId',
+      keyFields: [{ name: 'authorId', storedName: 'authorId' }],
       relatedModel: 'User',
-      referencedField: '_id',
+      referencedFields: [{ name: '_id', storedName: '_id' }],
     };
     const state: MongoCollectionState = {
       ...emptyCollectionState(),

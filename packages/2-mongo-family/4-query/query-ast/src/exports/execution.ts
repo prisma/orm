@@ -54,6 +54,7 @@ export {
 } from '../raw-commands';
 export type {
   MongoFieldShape,
+  MongoRelationField,
   MongoRequiredRelation,
   MongoResultShape,
 } from '../result-shape';

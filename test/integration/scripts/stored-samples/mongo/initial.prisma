@@ -37,6 +37,8 @@ model Product {
   embedding   Float[]?
   status      ProductStatus
   metadata    Json?
+  supplierId  ObjectId
+  supplier    User?         @relation(fields: [supplierId], references: [id])
 
   @@textIndex([name, description], weights: { name: 10, description: 1 })
   @@index([code], type: "hashed")

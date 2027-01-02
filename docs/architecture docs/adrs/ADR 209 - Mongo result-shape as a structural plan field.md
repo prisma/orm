@@ -106,10 +106,15 @@ export type MongoFieldShape =
 
 export interface MongoRequiredRelation {
   readonly relation: string;
-  readonly keyField: string;
-  readonly storedKeyField: string;
+  readonly keyFields: readonly MongoRelationField[];
   readonly relatedModel: string;
-  readonly referencedField: string;
+  readonly referencedFields: readonly MongoRelationField[];
+}
+
+export interface MongoRelationField {
+  readonly name: string;
+  readonly storedName: string;
+  readonly codecId?: string;
 }
 ```
 
@@ -126,7 +131,7 @@ The runtime checks what the shape describes, and refuses a row that doesn't fit 
 - `members` on a leaf are the values of the enum that types the field, as `contract.json` holds them.
 - `whenMissing` on an array says what a required list reads as when the document has none.
 - `row` marks a stored document of the plan's own collection inside the result of a command, and `collection` marks a document that an include joined, and names the collection that stores it, which can be another one. A failure in either names that document, with the path from it.
-- `requiredRelation` stands beside `collection` when the relation is required, and then `nullable` is `false`. If the include joined no document, the read fails, and `requiredRelation` holds what the failure names: for `include('author')` on a post, `{ relation: 'author', keyField: 'authorId', storedKeyField: 'author_id', relatedModel: 'User', referencedField: 'id' }`.
+- `requiredRelation` stands beside `collection` when the relation is required, and then `nullable` is `false`. If the include joined no document, the read fails, and `requiredRelation` holds what the failure names: for `include('author')` on a post, `{ relation: 'author', keyFields: [{ name: 'authorId', storedName: 'author_id', codecId: 'mongo/objectId@1' }], relatedModel: 'User', referencedFields: [{ name: 'id', storedName: '_id', codecId: 'mongo/objectId@1' }] }`. They are lists because a contract can have a relation over several fields, although an include takes only one so far. From the codecs the failure tells whether the two fields can be equal at all.
 
 A row field that the shape *doesn't mention at all* passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
 

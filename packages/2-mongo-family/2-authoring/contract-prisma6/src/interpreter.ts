@@ -1559,10 +1559,11 @@ interface RelationArguments {
   readonly references: readonly string[] | undefined;
 }
 
-/** The relation a `@relation` attribute sits on: the model that holds the key, the model it refers to, and whether Prisma 6 can set the key to null, which it does only for an optional relation whose key is optional too. */
+/** The relation a `@relation` attribute sits on: the model that holds the key, the model it refers to, the relation field if it is required, and whether Prisma 6 can set the key to null, which it does only for an optional relation whose key is optional too. */
 interface RelationSides {
   readonly model: string;
   readonly target: string;
+  readonly requiredField: string | undefined;
   readonly canSetKeyToNull: boolean;
 }
 
@@ -1596,6 +1597,12 @@ function referentialActionRemoval(
     return `Removing "${key}: ${declared}" leaves the Prisma 6 app as it is: ${declared} is already what the Prisma 6 client does for this relation.`;
   }
   return `The Prisma 6 client emulates referential actions, so removing "${key}: ${declared}" also changes the Prisma 6 app: its client then applies ${fallback.action}, ${fallback.when}, so ${fallback.effect}.`;
+}
+
+/** The way out for a required relation whose related document the Prisma 8 app deletes alone, where an include then fails. */
+function optionalRelationAdvice({ model, target, requiredField }: RelationSides): string {
+  if (requiredField === undefined) return '';
+  return ` If your Prisma 8 app will delete a ${target} and keep its ${model} documents, also write "${requiredField} ${target}?": including the relation then gives null for them, where it fails for a required relation. The Prisma 6 client then types the relation as possibly null, too.`;
 }
 
 function areAllKeyFieldsOptional(relation: ResolvedAttribute, model: ModelSymbol): boolean {
@@ -1663,7 +1670,7 @@ function readRelationArguments(
               ? `${label}: @relation argument "map" is not supported; it names a foreign key constraint, and MongoDB has none. Remove "map"; the Prisma 6 app has no foreign key on MongoDB either, so nothing changes there.`
               : arg.value === 'NoAction' && sides.model === sides.target
                 ? `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead.`
-                : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${arg.value === 'NoAction' ? ' If Prisma 6 then reports a cycle of relations, put it back, and mark the relation field @ignore instead, which removes the relation from the contract and, on both sides, from the Prisma 6 client.' : ''}`,
+                : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${key === 'onDelete' ? optionalRelationAdvice(sides) : ''}${arg.value === 'NoAction' ? ' If Prisma 6 then reports a cycle of relations, put it back, and mark the relation field @ignore instead, which removes the relation from the contract and, on both sides, from the Prisma 6 client.' : ''}`,
             sourceId,
             arg.span,
           ),
@@ -1750,6 +1757,7 @@ function readRelationFields(
             {
               model: symbol.name,
               target: field.typeName,
+              requiredField: field.optional ? undefined : field.name,
               canSetKeyToNull: field.optional && areAllKeyFieldsOptional(relation, symbol),
             },
             sourceId,

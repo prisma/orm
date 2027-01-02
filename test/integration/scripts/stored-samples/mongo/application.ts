@@ -53,8 +53,11 @@ export const rows = {
       embedding: [0.5, -1.25],
       status: 'active' as const,
       metadata: { tags: ['a', 'b'], nested: { ok: true } },
+      supplierId: '65f000000000000000000006',
     },
   ],
+  /** The supplier of the product was never stored, which an optional relation over a required key allows. */
+  suppliers: [{ id: '65f000000000000000000003', supplier: null }],
   orders: [
     {
       id: '65f000000000000000000004',
@@ -99,6 +102,7 @@ export async function readRows(url: string, log: Log) {
     return {
       users: await db.orm.users.orderBy({ email: 1 }).all(),
       products: await db.orm.products.all(),
+      suppliers: await db.orm.products.select('id').include('supplier').all(),
       orders: await db.orm.orders.all(),
       searches: await db.orm.events.variant('search').all(),
     };

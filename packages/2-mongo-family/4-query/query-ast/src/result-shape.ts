@@ -10,13 +10,21 @@ export type MongoResultShape =
 export interface MongoRequiredRelation {
   /** The name of the relation. */
   readonly relation: string;
-  /** The model's name for the field that holds the key. */
-  readonly keyField: string;
-  /** The name of that field in the stored documents. */
-  readonly storedKeyField: string;
+  /** The fields that hold the key, in the order of `referencedFields`. An `include` takes only a relation with one. */
+  readonly keyFields: readonly MongoRelationField[];
   readonly relatedModel: string;
-  /** The field of the related model that the key refers to, as that model names it. */
-  readonly referencedField: string;
+  /** The fields of the related model that the key refers to. */
+  readonly referencedFields: readonly MongoRelationField[];
+}
+
+/** One of the fields that a relation compares. */
+export interface MongoRelationField {
+  /** The name that the model gives it. */
+  readonly name: string;
+  /** Its name in the stored documents. */
+  readonly storedName: string;
+  /** The codec of its type, from which a read that fails tells whether the two fields can be equal at all. Left out if the field is not typed by one codec. */
+  readonly codecId?: string;
 }
 
 export type MongoFieldShape =
@@ -47,6 +55,12 @@ export type MongoFieldShape =
     }
   | { readonly kind: 'unknown' };
 
+function freezeRelationFields(
+  fields: readonly MongoRelationField[],
+): readonly MongoRelationField[] {
+  return Object.freeze(fields.map((field) => Object.freeze({ ...field })));
+}
+
 export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
   switch (shape.kind) {
     case 'unknown':
@@ -75,7 +89,11 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
           'requiredRelation',
           shape.requiredRelation === undefined
             ? undefined
-            : Object.freeze({ ...shape.requiredRelation }),
+            : Object.freeze({
+                ...shape.requiredRelation,
+                keyFields: freezeRelationFields(shape.requiredRelation.keyFields),
+                referencedFields: freezeRelationFields(shape.requiredRelation.referencedFields),
+              }),
         ),
       });
     }

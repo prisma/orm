@@ -4,9 +4,10 @@ changes:
     summary: |
       On MongoDB, an `include` of a required relation fails with `RUNTIME.DECODE_FAILED` if the related document is gone. Before, it read as `null`, although its type said that it was there. One such document fails the whole query, so find them before you deploy. Where the related document may be gone, declare the relation optional (`author User?`), which MongoDB now accepts also over a required key.
     detection:
-      glob: "**/contract.json"
+      glob: "**/*.{json,ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*"targetFamily"\s*:\s*"mongo")[\s\S]*"nullable"\s*:\s*false\s*,\s*"on"\s*:'
+        - '(?<![\s\S])(?=[\s\S]*\borm-mongo\b)[\s\S]*\bbelongsTo\s*\('
 ---
 
 ## `mongo-required-relation-refuses`
@@ -58,11 +59,14 @@ db.posts.aggregate([
 Show the user what you have found, and let them choose:
 
 - **The related document may be gone,** because the application deletes users and keeps their posts. Declare the relation optional: `author User?` in a Prisma schema, or `optional: true` on `belongsTo`. The key `authorId` stays required, and so does its value in a `create`. Emit the contract again. The database needs no migration. The include is then typed `User | null` and reads as `null`, so the type checker shows each place that has to handle it. In a Prisma 6 schema, `author User?` changes the type in the Prisma 6 client in the same way.
-- **It should not be gone.** Make sure that the document is one of this model, and not of another one that shares the collection. Then repair the reference, or delete the document that holds it, after the user has agreed. Then read the collection again.
+- **It should not be gone.** Make sure that the document is one of this model, and not of another one that shares the collection. Then repair the reference, or delete the document that holds it, after the user has agreed.
+
+After either choice, read the collection again. The read stops at the first failure and names one relation, so another document or another relation can still be behind it.
 
 **Upgrade everything that reads the contract before you declare a relation optional over a required key.** An earlier release refuses such a contract. This concerns each application and each tool that uses the same `contract.json`, also in CI and in production.
 
 ### 3. Check the code
 
+- **Code that deletes a user first and the posts afterwards** makes reads of these posts with their author fail in between. Delete the posts first, or declare the relation optional.
 - **A check such as `if (post.author === null)`** is never reached for a required relation. Declare the relation optional, or remove the check.
 - **`updateAll` with an include** writes first and reads afterwards, so it can fail after the write is stored. `error.details.write` is then `'applied'`: don't repeat the write. `deleteAll` reads first, and deletes nothing if that fails.
