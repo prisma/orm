@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Glossary
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 User-facing terminology for Prisma 8. This is the **source of truth** for how we name things in documentation, CLI output, error messages, and public APIs.
 
@@ -42,7 +42,7 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 ### Extension
 
-A component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
+In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
 Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. A Prisma extension does not declare the PostgreSQL extension its types need. The application declares it in its own contract, for example `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
@@ -56,7 +56,7 @@ At the framework level, middleware is defined by the `RuntimeMiddleware` interfa
 
 ### Activity
 
-One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), or a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
+One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
 
 ### Lifecycle event
 
@@ -72,7 +72,7 @@ An activity is finalized when its effects are final, and `activityFinalized` rep
 
 ### Plan
 
-The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. Each family has its own plan type — `SqlQueryPlan` carries a SQL string and parameters; `MongoQueryPlan` carries a command (find, insert, update, delete, or aggregate pipeline).
+The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. A plan has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
 
 ### Adapter
 
@@ -141,11 +141,11 @@ Framework components are composed into stacks via `create*Stack()` functions. Th
 
 ### Contract IR
 
-The in-memory intermediate representation of a contract, produced by authoring (PSL parsing or TypeScript builders) and consumed by the emitter. Contract IR contains models, fields, relations, storage mappings, and metadata — everything needed to generate the emitted artifacts. It is not the same as `contract.json`: the IR may include transient state (e.g., authoring metadata) that is stripped during emission, and `contract.json` includes derived fields (e.g., hashes) that are computed during emission.
+The [contract](#contract) in memory, as a tree of frozen class instances, while `contract.json` is the same contract on disk. It isn't a second representation with a content of its own: authoring produces it directly, validation and emission work on it, and reading `contract.json` back gives it again without loss. `contract.json` has no trace of the source from which it was made. What a target adds to its instances only for behavior at run time isn't written to the file. See [ADR 182](../architecture%20docs/adrs/ADR%20182%20-%20Unified%20contract%20representation.md).
 
 ### Emission
 
-The process of generating `contract.json` and `contract.d.ts` from a Contract IR. The emitter validates the IR, computes hashes, resolves type imports from the control stack, and writes the two output files. Emission is a control-plane concern — it runs at build time, not at runtime. The control plane orchestrates emission through `ControlFamilyInstance.emitContract()`.
+The process of generating `contract.json` and `contract.d.ts` from a Contract IR. The emitter validates the IR, computes hashes, resolves type imports from the control stack, and returns the texts of the two files. It reads and writes no files itself: its caller, such as the command line, does. Emission is a control-plane concern — it runs at build time, not at runtime. The control plane orchestrates emission through `ControlFamilyInstance.emitContract()`.
 
 ---
 
@@ -163,9 +163,7 @@ A data description with unique identity and a lifecycle. Models appear in the co
 
 An object defined entirely by its field values, with no separate identity. Two instances with the same values are interchangeable — an Address with the same street/city/state is the same Address regardless of which User it belongs to. This is the key distinction from models (entities), which have identity independent of their fields.
 
-Value objects are a future concept in the contract; currently they're represented as models with empty storage. A dedicated contract section would make the distinction explicit.
-
-> **Status:** Not yet implemented in the contract. Tracked as an open question.
+In the contract, a value object is an entity of the storage part, with a name of its own, because its fields are the keys that every row or document stores: a change to them changes the storage hash. A field refers to it by its full coordinate. It has no entry point for queries and no referential integrity. See [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md) and [ADR 309](../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md).
 
 ### Owner
 
@@ -310,15 +308,19 @@ The settings a database records for itself as a whole, one record per database, 
 
 ### Change Policy
 
-The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
 
 ### Data Protection Policy
 
-Whether a change to a database may lose data or widen who can read or write rows, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`; an access change in a recorded migration is recognised by the target from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+Whether a change to a database may lose data or remove row-level security, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`. `accessWidening` covers disabling row-level security and dropping a policy, on PostgreSQL, and not creating or replacing a policy; the target recognises them from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
 
 ### Namespace
 
-A unique name that identifies an extension. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
+The word has two meanings.
+
+**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
+
+**Of an extension,** a unique name that identifies it. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
 ### Naming Mode
 
@@ -352,7 +354,7 @@ A unit of intent that takes the database from one **contract** to another. On di
 
 ### Migrate (verb)
 
-The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the contract the database's signature names to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` is forward-only — it never reverses, never rewinds, never resets.
+The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the contract the database's signature names to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` never runs a migration backwards: to return to an earlier contract, a further migration leads there.
 
 ### Migration Graph
 
@@ -360,7 +362,7 @@ The directed graph of contracts (nodes) connected by migrations (edges). Built b
 
 ### Ref (Contract Ref)
 
-A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`{hash, invariants}`, plus an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have); the contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash. Refs are environment-named (`production`, `staging`) and describe *where CD will `migrate --to` next* in that environment. The default `db` ref records dev-database checkpoint state for offline planning; it is written by `db init`, `db update` and `db migrate` from the config outside CI ([ADR 343](../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md)), and by `db sign`. Managed via `prisma migration ref set|list|delete`; `migration ref set <name> <other-ref>` promotes, giving the ref the other ref's contract and the invariants of both. Its `invariants` are added and deleted with `prisma migration ref invariant add|delete` ([ADR 350](../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)); its `policies` are read and written with `prisma migration ref policy show|set|delete` or by editing the file, and change a database only when its owner applies them in a deploy ([ADR 334](../architecture%20docs/adrs/ADR%20334%20-%20A%20person%20changes%20the%20policies%20a%20ref%20declares%20by%20hand%20or%20with%20migration%20ref%20policy.md)). See [ADR 218 — Refs with paired contract snapshots](../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md) (paired-snapshot part superseded — see its Status note) and [ADR 240 — Contract snapshots live in a content-addressed store](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
+A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`hash`, `invariants`, and an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have). The contract resolves by its hash through the store at `migrations/snapshots/` ([ADR 240](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)). Teams usually name a ref after an environment (`production`, `staging`), and `db migrate --to <ref>` takes the database of that environment to the contract that the ref names. The `db` ref records the contract with which the development database was last signed. See [Refs](subjects/migrations/refs.md).
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
@@ -377,7 +379,7 @@ Two different things, which share the word.
 
 ### Ledger
 
-An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+An append-only audit log, per database, of what changed it and when: executed migrations, and the changes that `db init` and `db update` plan themselves, whose rows name no migration. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
 
 ### Contract store
 
@@ -423,8 +425,9 @@ The argument grammar for "name a migration" (used by `migration show <m>`, `migr
 
 | Form | Meaning |
 | --- | --- |
-| `<hash>` or `<hash-prefix>` | Bare hex, matched against migration hashes |
+| `<hash>` or `<hash-prefix>` | Bare hex (6+ chars), matched against migration hashes |
 | `<migration-dir-name>` | The migration directly |
+| `<migration-dir-path>` | The same as the directory name: a path to the migration's directory |
 
 The CLI distinguishes contract-grammar input where a migration is expected (or vice versa) with a "wrong grammar" diagnostic naming the right verb-grammar pair.
 
@@ -434,27 +437,27 @@ A read-only live-database operation that verifies the database satisfies the con
 
 ### `migration check`
 
-A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Fine-grained discrimination uses PN codes:
+A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Which check failed is said by the code:
 
-| PN code | Meaning |
+| Code | Meaning |
 | --- | --- |
-| `PN-MIG-CHECK-001 HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
-| `PN-MIG-CHECK-002 MANIFEST_INCOMPLETE` | `migration.json` or `ops.json` missing on disk |
-| `PN-MIG-CHECK-003 ORPHAN_MIGRATION` | Migration has no graph-connecting predecessor |
-| `PN-MIG-CHECK-004 DANGLING_REF` | Ref points at a contract hash absent from the graph |
-| `PN-MIG-CHECK-005 EDGE_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
-| `PN-MIG-CHECK-006 SNAPSHOT_UNREADABLE` | Migration's snapshot store entry exists but cannot be parsed |
-| `PN-MIG-CHECK-007 SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
-| `PN-MIG-CHECK-008 ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
-| `PN-MIG-CHECK-009 UNMATERIALISED_EXTENSION` | An extension is declared in `extensions` but has no on-disk migrations directory |
-| `PN-MIG-CHECK-010 HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
-| `PN-MIG-CHECK-011 HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
-| `PN-MIG-CHECK-012 REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
-| `PN-MIG-CHECK-013 TARGET_MISMATCH` | A contract space targets a different database than the project |
-| `PN-MIG-CHECK-014 STORAGE_ELEMENT_CONFLICT` | A storage element is claimed by more than one contract space |
-| `PN-MIG-CHECK-015 CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
+| `MIGRATION.CHECK_HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
+| `MIGRATION.CHECK_FILE_MISSING` | `migration.json` or `ops.json` missing on disk |
+| `MIGRATION.CHECK_UNREACHABLE_MIGRATION` | Migration has no graph-connecting predecessor |
+| `MIGRATION.CHECK_DANGLING_REF` | Ref points at a contract hash absent from the graph |
+| `MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
+| `MIGRATION.CHECK_SNAPSHOT_UNPARSEABLE` | Migration's snapshot store entry exists but cannot be parsed |
+| `MIGRATION.CHECK_NOOP_SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
+| `MIGRATION.CHECK_ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
+| `MIGRATION.CHECK_DECLARED_BUT_UNMIGRATED` | An extension is declared in `extensions` but has no on-disk migrations directory |
+| `MIGRATION.CHECK_HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
+| `MIGRATION.CHECK_HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
+| `MIGRATION.CHECK_REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
+| `MIGRATION.CHECK_TARGET_MISMATCH` | A contract space targets a different database than the project |
+| `MIGRATION.CHECK_SPACE_DISJOINTNESS_VIOLATION` | A storage element is claimed by more than one contract space |
+| `MIGRATION.CHECK_CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
 
-Codes `001`/`002` are reported per package across every contract space (the app space plus extensions); `007`–`015` are aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run in the graph-wide form. Does not consult the database.
+`CHECK_UNREACHABLE_MIGRATION`, `CHECK_DANGLING_REF`, `CHECK_SNAPSHOT_HASH_MISMATCH` and `CHECK_SNAPSHOT_UNPARSEABLE` are app-space on-disk graph and snapshot checks. `CHECK_HASH_MISMATCH` and `CHECK_FILE_MISSING` are reported per package across every contract space (the app space plus extensions). The others are the aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run only in the graph-wide form. Does not consult the database.
 
 ---
 

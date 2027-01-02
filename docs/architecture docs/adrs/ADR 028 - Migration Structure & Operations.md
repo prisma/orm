@@ -65,7 +65,7 @@ Together, they form composable primitives: ADR 028 provides the mechanisms, ADR 
   - labels optional metadata like branch or tag
   - verified proofs such as planner version, adapter profile
   - createdAt timestamp for deterministic ordering (recorded in edge manifest)
-  - archived boolean flag marking edges superseded by baseline (kept for audit, ignored for pathfinding)
+  - archived boolean flag marking edges superseded by baseline (kept for audit, and taken only for a database whose contract lies within the squashed range)
 
 These fields in each migration's `migration.json` enable graph reconstruction without a separate index. See ADR 039 for details on index-optional operation.
 
@@ -164,9 +164,9 @@ edgeId = sha256(canonicalize([
 ### Squash to baseline (primary operation for baseline creation)
 - Input is an ordered path of migration packages from A to B
 - Produce a new baseline migration package A→B embedding destination contract JSON
-- Set kind = baseline, place under migrations/baselines/<name>
+- It is an ordinary migration, in the same place and format as any other
 - Mark superseded migration packages as archived: true in their migration.json
-- Archived migrations preserved for provenance/audit but ignored during pathfinding
+- Archived migrations preserved for provenance/audit, and taken only for a database whose contract lies within the squashed range ([ADR 001](ADR%20001%20-%20Migrations%20as%20Edges.md))
 - Baseline migrations eligible only when all included edges verified or policy allows soft baselines
 
 See ADR 102 for policy decisions on when to squash and graph hygiene strategies.
@@ -264,7 +264,7 @@ See ADR 102 for how parallel edges matter in the context of graph hygiene policy
 **Technical invariants:**
 - Applying a baseline when the database's contract signature does not match its `from` hash is a hard error
 - Baselines can be regenerated at any time from the same contiguous path, yielding the same edgeId due to deterministic canonicalization
-- Archived migrations are preserved for audit/visualization but ignored during pathfinding
+- Archived migrations are preserved for audit/visualization, and taken only for a database whose contract lies within the squashed range
 
 **Policy guidance:**
 See ADR 102 for policy decisions on:

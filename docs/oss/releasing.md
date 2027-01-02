@@ -7,7 +7,7 @@ x-belongs-to: "/design/policies/releases.md"
 
 # Releasing
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Releases](../design/policies/releases.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Releases](../design/policies/releases.md). <!-- recall -->
 
 This page is for maintainers. It says who can publish Prisma ORM, how a release is published and then promoted to `latest`, and how to cut one. What users are promised is in the [published versioning and support policy](https://www.prisma.io/docs/versioning-and-support), which [Versions and support](./versioning.md) summarises; the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
 

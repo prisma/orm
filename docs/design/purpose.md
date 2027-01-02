@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Project intent
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma 8 is a TypeScript rewrite of Prisma ORM. Its centre is the data contract: one `contract.json`, with a matching `contract.d.ts`, that says what exists in the database and what is allowed. Queries compile into plans that are checked against the contract before they touch data.
 
