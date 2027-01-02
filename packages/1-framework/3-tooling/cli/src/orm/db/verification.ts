@@ -345,6 +345,11 @@ export function schemaDriftNextActions(inputs: {
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
   const losesUndeclared =
     recovery.kind === 'db-update' && issues.some((issue) => issueOutcome(issue) === 'not-expected');
+  const orWhen = [
+    'Or',
+    ...(storedForm || inProgress ? ['for the other issues'] : []),
+    ...(losesUndeclared ? ['if a contract can hold what is there'] : []),
+  ];
   return [
     ...wait,
     ...(losesUndeclared
@@ -386,9 +391,7 @@ export function schemaDriftNextActions(inputs: {
     ...(other
       ? [
           chooseAction(
-            storedForm || inProgress
-              ? `Or, for the other issues, change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`
-              : `Or change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
+            `${orWhen.join(', ')}${orWhen.length > 1 ? ',' : ''} change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
           ),
         ]
       : []),

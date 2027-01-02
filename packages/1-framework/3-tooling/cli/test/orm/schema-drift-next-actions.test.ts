@@ -67,13 +67,14 @@ const dbUpdateIfItMayGo = (verb: string) => ({
   ...dbUpdate(verb),
   label: `If it may be deleted, change the database to match the contract, then ${verb} again`,
 });
-const describeOtherIssues = (retry: string) => ({
+const IF_IT_CAN = 'if a contract can hold what is there, ';
+const describeOtherIssues = (retry: string, condition = '') => ({
   kind: 'user-choice',
-  label: `Or, for the other issues, change the contract source to describe the database as it is, re-run contract emit, then ${retry}`,
+  label: `Or, for the other issues, ${condition}change the contract source to describe the database as it is, re-run contract emit, then ${retry}`,
 });
-const describeDatabase = (retry: string) => ({
+const describeDatabase = (retry: string, condition = '') => ({
   kind: 'user-choice',
-  label: `Or change the contract source to describe the database as it is, re-run contract emit, then ${retry}`,
+  label: `Or${condition === '' ? ' ' : `, ${condition}`}change the contract source to describe the database as it is, re-run contract emit, then ${retry}`,
 });
 
 const BY_DB_UPDATE = { kind: 'db-update' } as const;
@@ -312,7 +313,7 @@ describe('schemaDriftNextActions', () => {
         const expected = [
           decideFirst(advice),
           dbUpdateIfItMayGo(verb),
-          describeDatabase(`${verb} again`),
+          describeDatabase(`${verb} again`, IF_IT_CAN),
         ];
         expect(actions(verb, [extra])).toEqual(expected);
         expect(actions(verb, [differs, extra])).toEqual(expected);
@@ -380,7 +381,7 @@ describe('schemaDriftNextActions', () => {
         waitForDatabase('verify'),
         decideFirst(WITHOUT_STRICT),
         dbUpdateIfItMayGo('verify'),
-        describeOtherIssues('verify again'),
+        describeOtherIssues('verify again', IF_IT_CAN),
       ]);
     });
 
