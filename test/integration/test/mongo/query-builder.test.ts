@@ -467,6 +467,27 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       ).rejects.toThrow("can't convert from BSON type object to Date");
     });
 
+    it('keeps the time zone of a date when both are named arguments', async () => {
+      await seed();
+      const date = fn.literal(new Date('2020-12-31T20:00:00Z'));
+      const timezone = fn.literal('Asia/Tokyo');
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .project(() => ({
+            utc: fn.year(date),
+            year: {
+              ...fn.year(date),
+              node: MongoAggOperator.of('$year', { date: date.node, timezone: timezone.node }),
+            },
+          }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), utc: 2020, year: 2021 }]);
+    });
+
     it.each([
       ['isArray of an array with one item', fn.isArray(fn.literal<DocField>([1])), true] as const,
       ['size of an array with two items', fn.size(fn.literal<DocField>([1, 2])), 2] as const,
