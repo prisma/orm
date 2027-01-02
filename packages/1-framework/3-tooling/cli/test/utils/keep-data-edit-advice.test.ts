@@ -130,8 +130,12 @@ describe('what db update says of a drop of what no model of the origin contract 
   const HOLDS =
     'No model of the origin contract stores this data. It can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.';
   const from = originOf('sha256:0123');
-  const keep = (...args: Parameters<typeof dbUpdateStorageDropAdvice>) => {
-    const [holds, ...ways] = dbUpdateStorageDropAdvice(...args);
+  const keep = (
+    invocation: Parameters<typeof dbUpdateStorageDropAdvice>[0],
+    plan: Parameters<typeof dbUpdateStorageDropAdvice>[1],
+    unapplied: readonly string[] = [],
+  ) => {
+    const [holds, ...ways] = dbUpdateStorageDropAdvice(invocation, plan, unapplied);
     expect(holds).toBe(HOLDS);
     return ways;
   };
@@ -158,9 +162,32 @@ describe('what db update says of a drop of what no model of the origin contract 
     ]);
   });
 
-  it('applies the migrations on disk that already lead to the contract', () => {
-    expect(keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'on-disk' } })).toEqual([
-      'To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. Check with `prisma db migrate --dry-run` that they do not delete it, and then run `prisma db migrate`.',
+  const SHOW_BOTH =
+    'First look at the migrations on disk that the database has not applied: run `prisma migration show one` and `prisma migration show two`. If one of them drops what you want to keep, do not go on while anything uses it there, because db migrate drops it, too. That holds even if an earlier one creates something of that name.';
+
+  it('applies the migrations on disk that already lead to the contract, after a look at each', () => {
+    const onDisk = { ...toEmitted(from), migrationsToTarget: { kind: 'on-disk' } } as const;
+
+    expect(keep({ ...PROJECT, configPath: 'other.config.ts' }, onDisk, ['one'])).toEqual([
+      'To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. First look at the migration on disk that the database has not applied: run `prisma migration show one --config other.config.ts`. If it drops what you want to keep, do not go on while anything uses it there, because db migrate drops it, too. Then run `prisma db migrate --config other.config.ts`.',
+    ]);
+    expect(keep(PROJECT, onDisk, ['one', 'two'])).toEqual([
+      `To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. ${SHOW_BOTH} Then run \`prisma db migrate\`.`,
+    ]);
+  });
+
+  it('says to look at the migrations on disk that run before the planned one', () => {
+    const afterUnapplied = { ...toEmitted(from), startsAfterUnapplied: true } as const;
+
+    expect(keep(PROJECT, afterUnapplied, ['one', 'two'])).toEqual([
+      `To keep it where it is, use a migration instead of db update. ${SHOW_BOTH} Then run \`prisma migration plan --from sha256:0123\`, check that the migration does not delete it, and then run \`prisma db migrate\`.`,
+    ]);
+    expect(
+      keep({ ...PROJECT, statementArgs: ['--convert Bug'] }, afterUnapplied, ['one', 'two']),
+    ).toEqual([
+      expect.stringMatching(
+        /^To keep it where it is, .* something of that name\. Migrations on disk .* Apply them first with `prisma db migrate --to sha256:0123`/,
+      ),
     ]);
   });
 
@@ -230,7 +257,7 @@ describe('what db update says of a drop of what no model of the origin contract 
         ),
       ),
     ).toEqual([
-      `To keep it where it is, use a migration instead of db update. None can be planned to the contract that this run goes to: No migration records contract ${UNRECORDED}, and \`migration plan --to\` ends only at a contract a migration records, a ref, or the emitted contract.`,
+      `No migration can be planned to keep it. No migration records contract ${UNRECORDED}, and \`migration plan --to\` ends only at a contract a migration records, a ref, or the emitted contract.`,
     ]);
   });
 });

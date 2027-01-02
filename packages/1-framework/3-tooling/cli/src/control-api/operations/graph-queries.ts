@@ -25,6 +25,21 @@ function missingInvariants(
   return new Set(target.invariants.filter((invariant) => !recorded.has(invariant)));
 }
 
+/** The migrations on disk that `db migrate` runs to take the database at `signature` to `target`, by directory name; none when no path provides what it requires. */
+export function unappliedMigrationNamesTo(
+  graph: MigrationGraph,
+  signature: ContractSignatureRecordLike | null | undefined,
+  target: { readonly hash: string; readonly invariants: readonly string[] },
+): readonly string[] {
+  const path = findPathWithInvariants(
+    graph,
+    contractHashAtSignature(signature),
+    target.hash,
+    missingInvariants(signature, target),
+  );
+  return (path ?? []).map(({ dirName }) => dirName);
+}
+
 /**
  * How a database at `signature` reaches `target` through migrations:
  * - `none-needed`: it is at the target and records every invariant the target requires;

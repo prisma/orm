@@ -2,9 +2,10 @@ import type { KeepDataEdit } from '@internal/framework-components/control';
 import { DOCS_BASE } from '@internal/utils/structured-error';
 import type { MigrationPlanArguments } from '../control-api/operations/plan-arguments';
 import type { KeepDataAdvice, KeepDataEditAdvice } from '../control-api/statements/plan-questions';
-import { statementFlag } from '../control-api/statements/statement-flag';
+import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
 import {
   type CliInvocation,
+  cliCommand,
   dbUpdateApplyCommand,
   printedWayToTarget,
   quotedPlan,
@@ -93,16 +94,22 @@ export function dbUpdateKeepDataEditAdvice(
  * What `db update` says of a drop of what no model of the origin contract stores: what it can be,
  * and how to change the database without the drop. A migration goes from contract to contract, so it
  * leaves what neither declares. The origin contract can declare storage no model maps, which a
- * migration drops, too, so the advice says to check. The engine does not put the CLI's name in a
- * question's text, so the commands name `prisma`.
+ * migration drops, too, so the advice says to check for such a drop. For the migration to plan, the
+ * output of `migration plan` shows it. For `unappliedNames`, which are on disk and run first,
+ * `migration show` does; `db migrate --dry-run` lists no operations. The engine does not put the
+ * CLI's name in a question's text, so the commands name `prisma`.
  */
 export function dbUpdateStorageDropAdvice(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
+  unappliedNames: readonly string[],
 ): readonly string[] {
   return [
     'No model of the origin contract stores this data. It can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.',
-    migrationInsteadOfUpdate(invocation, migrationPlan).replaceAll('{bin}', 'prisma'),
+    migrationInsteadOfUpdate(invocation, migrationPlan, unappliedNames).replaceAll(
+      '{bin}',
+      'prisma',
+    ),
   ];
 }
 
@@ -112,29 +119,46 @@ const KEEP_UNDECLARED_URL = `${DOCS_BASE}#keep-what-no-contract-declares`;
 function migrationInsteadOfUpdate(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
+  unappliedNames: readonly string[],
 ): string {
   const statements = statementsWithout(invocation, ['delete', 'allow']);
   const way = printedWayToTarget(invocation, migrationPlan, statements);
   const instead = 'To keep it where it is, use a migration instead of db update';
+  const lookFirst = lookAtUnappliedText(invocation, unappliedNames);
   switch (way.kind) {
     case 'at-target':
       return "To keep it where it is, don't run db update: the database is already signed with the contract that this run goes to.";
     case 'on-disk':
-      return `${instead}: the migrations on disk already lead to the contract. Check with \`${way.apply} --dry-run\` that they do not delete it, and then run \`${way.apply}\`.`;
+      return `${instead}: the migrations on disk already lead to the contract. ${lookFirst}Then run \`${way.apply}\`.`;
     case 'none':
-      if (migrationPlan.to.kind === 'none' && migrationPlan.from.kind !== 'none') {
-        return `${instead}. None can be planned to the contract that this run goes to: ${way.reason}.`;
+      if (migrationPlan.to.kind === 'none') {
+        return `No migration can be planned to keep it. ${way.reason}.`;
       }
       return migrationPlan.from.kind === 'none'
         ? `${instead}. None can start from this database yet: ${way.reason}. What to do first: ${KEEP_UNDECLARED_URL}`
-        : `${instead}. ${way.reason}.`;
+        : `${instead}. ${lookFirst}${way.reason}.`;
     default: {
-      const planned = `${instead}: run ${quotedPlan(way)}, check that the migration does not delete it`;
+      const lead = lookFirst === '' ? `${instead}: run` : `${instead}. ${lookFirst}Then run`;
+      const planned = `${lead} ${quotedPlan(way)}, check that the migration does not delete it`;
       return planMustProvideInvariants(migrationPlan)
         ? `${planned}; then ${way.afterPlan}.`
         : `${planned}, and then run \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
     }
   }
+}
+
+const STOP = 'do not go on while anything uses it there, because db migrate drops it, too';
+
+/** How to see what `unappliedNames` do before they run, as sentences that end with a space, or nothing when there are none. */
+function lookAtUnappliedText(invocation: CliInvocation, unappliedNames: readonly string[]): string {
+  if (unappliedNames.length === 0) return '';
+  const commands = unappliedNames.map(
+    (name) => `\`${cliCommand(invocation, 'migration show', [shellQuoted(name)])}\``,
+  );
+  const last = commands.pop();
+  return commands.length === 0
+    ? `First look at the migration on disk that the database has not applied: run ${last}. If it drops what you want to keep, ${STOP}. `
+    : `First look at the migrations on disk that the database has not applied: run ${commands.join(', ')} and ${last}. If one of them drops what you want to keep, ${STOP}. That holds even if an earlier one creates something of that name. `;
 }
 
 /** Whether the target requires data changes that no migration on the way provides yet, without which `db migrate` refuses. */

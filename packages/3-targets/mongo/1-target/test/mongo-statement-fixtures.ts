@@ -10,6 +10,7 @@ import {
   type MongoCollationOptionsInput,
   MongoCollection,
   type MongoContract,
+  type MongoIndexInput,
 } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -77,6 +78,8 @@ export interface EnumSpec {
 
 export interface CollectionSpec {
   readonly unique?: readonly string[];
+  /** Further indexes, beside those `unique` gives. */
+  readonly indexes?: readonly MongoIndexInput[];
   readonly required?: readonly string[];
   readonly control?: ControlPolicy;
   readonly timeField?: string;
@@ -267,11 +270,14 @@ export function contract(
               Object.entries(collections).map(([name, spec]) => [
                 name,
                 new MongoCollection({
-                  indexes: (spec.unique ?? []).map((field) => ({
-                    name: `${field}_1`,
-                    keys: [{ field, direction: 1 as const }],
-                    unique: true,
-                  })),
+                  indexes: [
+                    ...(spec.unique ?? []).map((field) => ({
+                      name: `${field}_1`,
+                      keys: [{ field, direction: 1 as const }],
+                      unique: true,
+                    })),
+                    ...(spec.indexes ?? []),
+                  ],
                   ...(validatorJsonSchemaOf(spec) === undefined
                     ? {}
                     : {

@@ -1,6 +1,7 @@
 import type {
   MongoCollationOptionsInput,
   MongoContract,
+  MongoIndexInput,
   MongoIndexKey,
 } from '@internal/mongo-contract';
 import {
@@ -34,6 +35,15 @@ function liveUsers(...indexes: readonly MongoSchemaIndexOptions[]): MongoSchemaC
     validator,
     indexes: indexes.map((index) => new MongoSchemaIndex(index)),
   });
+}
+
+/** MongoDB also takes a nested projection, and gives it back as it was written. A contract can't hold one, so the type has none. */
+const NESTED_PROJECTION = { a: { b: 1 } } as unknown as Record<string, 0 | 1>;
+
+interface DifferentlyWrittenIndex {
+  readonly what: string;
+  readonly declared: Omit<MongoIndexInput, 'name'>;
+  readonly live: Omit<MongoSchemaIndexOptions, 'name'>;
 }
 
 describe('MongoMigrationPlanner under a policy that only adds, as db init plans', () => {
@@ -149,6 +159,41 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
       },
     ]);
   });
+
+  it.each<DifferentlyWrittenIndex>([
+    {
+      what: 'partial filter',
+      declared: { keys: [by('email')], partialFilterExpression: { active: true } },
+      live: { keys: [by('email')], partialFilterExpression: { active: { $eq: true } } },
+    },
+    {
+      what: 'wildcard projection',
+      declared: { keys: [by('$**')], wildcardProjection: { 'a.b': 1 } },
+      live: { keys: [by('$**')], wildcardProjection: NESTED_PROJECTION },
+    },
+  ])(
+    'refuses to replace an index that writes the $what of a declared one differently',
+    ({ declared, live }) => {
+      const to = contract(
+        'email',
+        { User: { collection: 'users', fields: FIELDS } },
+        { users: { indexes: [{ name: 'declared', ...declared }], required: ['name'] } },
+      );
+
+      expect(
+        refusal(
+          plan({
+            from: null,
+            to,
+            schema: [liveUsers({ name: 'by_hand', ...live })],
+            policy: ADDITIVE,
+          }),
+        ).map(({ summary }) => summary),
+      ).toEqual([
+        expect.stringMatching(/^widening operation disallowed: Drop index by_hand on users/),
+      ]);
+    },
+  );
 
   describe('still refuses what the contract needs changed', () => {
     const plainContract = (collation?: MongoCollationOptionsInput) =>

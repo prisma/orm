@@ -24,8 +24,8 @@ function isTextIndex(index: MongoSchemaIndex): boolean {
   return index.keys.some(({ direction }) => direction === 'text');
 }
 
-/** An index by what MongoDB tells two indexes on the same keys apart by. It holds both when one of these differs, and refuses the second when they differ only in something else, such as `expireAfterSeconds` or `hidden`. */
-function identityOf({
+/** An index by what MongoDB tells two indexes on the same keys apart by. It holds both when one of these differs, and refuses the second when they differ only in something else, such as `expireAfterSeconds` or `hidden`. For a partial filter and a wildcard projection, the key holds only whether the index has one: MongoDB compares what they mean, and takes `{ a: true }` and `{ a: { $eq: true } }` as the same, which the text does not show. So two that really differ count as a conflict, too, and the plan is refused, which is safer than a run that stops part way. */
+function conflictKeyOf({
   keys,
   unique,
   sparse,
@@ -37,9 +37,9 @@ function identityOf({
     keys,
     unique,
     sparse,
-    partialFilterExpression,
+    partialFilterExpression: partialFilterExpression && {},
     collation,
-    wildcardProjection,
+    wildcardProjection: wildcardProjection && {},
   });
 }
 
@@ -47,7 +47,7 @@ function identityOf({
 function standsInTheWayOf(existing: MongoSchemaIndex, declared: MongoSchemaIndex): boolean {
   return (
     existing.name === declared.name ||
-    identityOf(existing) === identityOf(declared) ||
+    conflictKeyOf(existing) === conflictKeyOf(declared) ||
     (isTextIndex(existing) && isTextIndex(declared))
   );
 }
