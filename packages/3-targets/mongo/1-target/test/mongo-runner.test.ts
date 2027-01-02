@@ -32,7 +32,6 @@ import {
 } from '../src/core/migrations/migration-factories';
 import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
 import {
-  ADOPT_FIRST,
   ALL_POLICY,
   execute,
   executeFromMigrationDirectory,
@@ -46,7 +45,6 @@ import {
   NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
-  rememberingSignatureOps,
   StubInspectionExecutor,
   StubMongoAdapter,
   StubMongoDriver,
@@ -421,7 +419,15 @@ function makeLedgerHarness(): {
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const prismaCollectionOps: PrismaCollectionOperations = {
-    ...rememberingSignatureOps(),
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
+    missingPrismaCollections: async () => [],
+    readSignature: async () => null,
+    readDatabaseConfig: async () => ({ policies: undefined }),
+    initSignature: async () => true,
+    updateSignature: async () => true,
+    deleteSignature: async () => false,
+    recordDatabasePolicies: async () => true,
     writeLedgerEntries: async (_space, _startedFrom, entries) => {
       ledgerEntries.push(...entries);
     },
@@ -838,7 +844,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: `${ADOPT_FIRST} If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run \`prisma contract emit\`; then plan again. The failed apply changed nothing.`,
+      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then plan again. The failed apply changed nothing.',
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
   });
@@ -1113,15 +1119,15 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
     });
     const plan = makePlan([createCollection('orders')]);
 
-    const result = await runner.execute({
-      plan,
-      migrationEdges: synthEdges(plan),
-      destinationContract: makeContract('dest'),
-      policy: ALL_POLICY,
-      frameworkComponents: [],
-      executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
-    });
-
-    expect(result.assertNotOk().cause).toBe(ddlError);
+    await expect(
+      runner.execute({
+        plan,
+        migrationEdges: synthEdges(plan),
+        destinationContract: makeContract('dest'),
+        policy: ALL_POLICY,
+        frameworkComponents: [],
+        executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+      }),
+    ).rejects.toBe(ddlError);
   });
 });

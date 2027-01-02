@@ -1,342 +1,272 @@
-import {
-  type DatabasePolicies,
-  DEFAULT_DATABASE_POLICIES,
-  PRISMA_CONTRACT_SPACE_ID,
-} from '@internal/framework-components/control';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { PrismaCollectionOperations } from '@internal/family-mongo/control-adapter';
 import { ifDefined } from '@internal/utils/defined';
+import { MongoNetworkError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
-  collMod,
-  createIndex,
+  createCollection,
   dataTransform,
   dropCollection,
   rawAggregate,
   rawUpdateMany,
   renameCollection,
-  setValidation,
 } from '../src/core/migrations/migration-factories';
-import { newApplyProgress } from '../src/core/migrations/mongo-apply-progress';
-import { outCopyRerunText } from '../src/core/migrations/mongo-out-copy-reruns';
-import { recordedMigrationsText } from '../src/core/migrations/mongo-recorded-migrations';
+import type { MongoMigrationRunnerExecuteOptions } from '../src/core/migrations/mongo-runner';
 import {
   ALL_POLICY,
-  type Harness,
   makeContract,
   makeHarness,
   makePlan,
   NOOP_SIGNATURE_OPS,
 } from './mongo-runner-harness';
 
-const unchecked = (name: string) =>
-  dataTransform(name, { run: () => rawUpdateMany('users', {}, { $inc: { n: 1 } }) });
+const RECORDED =
+  'Migration "001" finished and is recorded, so the next run starts at migration "002".';
 
-const checked = (name: string) =>
-  dataTransform(name, {
-    check: { source: () => rawAggregate('users', [{ $match: { n: null } }]) },
-    run: () => rawUpdateMany('users', { n: null }, { $set: { n: 1 } }),
-  });
+const fill = dataTransform('fill', { run: () => rawUpdateMany('items', {}, { $set: { n: 1 } }) });
 
-/** Runs each list of operations as a migration, from a database without a signature. */
-async function runMigrations(
-  harness: Harness,
-  migrations: readonly (readonly AnyMongoMigrationOperation[])[],
-  spaceId = 'app',
-  policiesInForce?: DatabasePolicies,
+/** Runs a first migration that drops a collection, which has no check, and then one with `second`. */
+function run(
+  second: Parameters<typeof makePlan>[0],
+  options: {
+    readonly signed?: boolean;
+    /** An error of the driver for the update of a data transform. */
+    readonly updateError?: Error;
+    readonly introspectError?: Error;
+    /** Replaces the first migration, which drops a collection. */
+    readonly first?: Parameters<typeof makePlan>[0];
+    readonly recordOps?: Partial<PrismaCollectionOperations>;
+  } & Pick<MongoMigrationRunnerExecuteOptions, 'callbacks'> = {},
 ) {
-  const contracts = [EMPTY_CONTRACT_HASH, ...migrations.map((_, index) => `c${index + 1}`)];
-  contracts[contracts.length - 1] = 'dest';
+  const { signed = false, updateError, callbacks, first = [dropCollection('old')] } = options;
+  const harness = makeHarness({
+    ...ifDefined('introspectError', options.introspectError),
+    prismaCollectionOps: {
+      ...NOOP_SIGNATURE_OPS,
+      readSignature: async () =>
+        signed
+          ? { storageHash: 'c0', profileHash: 'p', invariants: [], updatedAt: new Date(0) }
+          : null,
+      ...options.recordOps,
+    },
+  });
+  if (updateError !== undefined) harness.driver.failUpdateManyWith(updateError);
+  harness.inspectionExecutor.collections = [{ name: 'orders' }];
+  const migrations = [first, second];
   return harness.runner.execute({
-    plan: { ...makePlan(migrations.flat()), spaceId },
+    plan: { ...makePlan(migrations.flat()), origin: signed ? { storageHash: 'c0' } : null },
     migrationEdges: migrations.map((operations, index) => ({
       dirName: `00${index + 1}`,
-      migrationHash: `hash-${index + 1}`,
-      from: contracts[index] ?? '',
-      to: contracts[index + 1] ?? '',
+      migrationHash: `h${index + 1}`,
+      from: index === 0 && !signed ? '' : `c${index}`,
+      to: index === 1 ? 'dest' : `c${index + 1}`,
       operationCount: operations.length,
     })),
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
-    ...ifDefined('policiesInForce', policiesInForce),
     frameworkComponents: [],
+    ...(callbacks === undefined ? {} : { callbacks }),
   });
 }
 
-/** A harness whose signature is what the runner wrote last, and the hashes it wrote. */
-function harnessWithSignature(ddlError?: unknown) {
-  const written: string[] = [];
-  const write = (storageHash: string) => {
-    written.push(storageHash);
-    return Promise.resolve(true);
-  };
-  const harness = makeHarness({
-    ddlError,
-    prismaCollectionOps: {
-      ...NOOP_SIGNATURE_OPS,
-      readSignature: async () => {
-        const storageHash = written.at(-1);
-        return storageHash === undefined
-          ? null
-          : { storageHash, profileHash: 'dest', updatedAt: new Date(0), invariants: [] };
-      },
-      initSignature: (_space, { storageHash }) => write(storageHash),
-      updateSignature: (_space, _expected, { storageHash }) => write(storageHash),
-    },
-  });
-  return { harness, written };
-}
-
-describe('MongoMigrationRunner, a run whose second migration stops', () => {
-  it('says what a re-run repeats of the migration that stopped only', async () => {
-    const duplicate = Object.assign(new Error('E11000 duplicate key'), {
-      name: 'MongoServerError',
-      code: 11000,
-    });
-    const { harness, written } = harnessWithSignature(duplicate);
-
-    const result = await runMigrations(harness, [
-      [unchecked('first')],
-      [createIndex('users', [{ field: 'n', direction: 1 }], { unique: true })],
-    ]);
-
-    const why = result.assertNotOk().why;
-    expect(written).toEqual(['c1']);
-    expect(why).toContain('operations that already ran are skipped');
-    expect(why).not.toContain('an operation with no check');
-  });
-
-  it('reports an error it does not recognise as a failure that names the recorded migrations', async () => {
-    const { harness } = harnessWithSignature();
-    let runs = 0;
-    const failing = dataTransform('second', {
-      run: () => rawUpdateMany('users', {}, { $inc: { n: 1 } }),
-    });
-    const { execute } = harness.driver;
-    harness.driver.execute = (command) => {
-      runs += 1;
-      if (runs === 2) harness.driver.failUpdateManyWith(new Error('connection dropped'));
-      return execute.call(harness.driver, command) as never;
-    };
-
-    const failure = (await runMigrations(harness, [[unchecked('first')], [failing]])).assertNotOk();
-
-    expect({ code: failure.code, message: failure.message }).toEqual({
-      code: 'MIGRATION.EXECUTION_FAILED',
-      message: 'Operation data_transform.second failed: connection dropped',
-    });
-    expect(failure.why).toContain(
-      'Migration "001" is recorded, so the next run starts at migration "002". The database has a contract signature now, so do not run db sign.',
-    );
-  });
-
-  it.each([
-    ['records it in the Prisma contract space', PRISMA_CONTRACT_SPACE_ID, ['c1']],
-    ['writes no signature in the space of the application', 'app', []],
-  ])(
-    '%s when every operation of the first was found done and there is no signature',
-    async (_name, space, expected) => {
-      const { harness, written } = harnessWithSignature();
-
-      const result = await runMigrations(
-        harness,
-        [[checked('first')], [renameCollection('missing', 'renamed')]],
-        space,
-      );
-
-      expect({ code: result.assertNotOk().code, written }).toEqual({
-        code: 'MIGRATION.PRECHECK_FAILED',
-        written: expected,
-      });
-    },
-  );
-
-  it.each([
-    [
-      'the policies changed',
-      { policies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate' as const] }, signs: true },
-      /policies changed.*change moved from/,
-    ],
-    [
-      'another run signed the database first',
-      { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /Another command moved the contract signature of space "app" from nothing to elsewhere.*such a transform may have run twice/,
-    ],
-  ])(
-    'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
-    async (_name, { policies, signs }, expected) => {
-      const { harness } = harnessWithSignature();
-      const ops = harness.deps.prismaCollectionOps;
-      const { initSignature, readSignature } = ops;
-      let other = false;
-      Object.assign(ops, {
-        readDatabaseConfig: async () => ({
-          policies: other ? policies : DEFAULT_DATABASE_POLICIES,
+describe('MongoMigrationRunner, a run planned for a database without a signature that has one by now', () => {
+  /** Runs one migration from the empty contract in `spaceId`, on a database signed at another contract. */
+  async function late(spaceId: string) {
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        readSignature: async () => ({
+          storageHash: 'c2',
+          profileHash: 'p',
+          invariants: [],
+          updatedAt: new Date(0),
         }),
-        initSignature: async (...args: Parameters<typeof initSignature>) => {
-          other = true;
-          return signs ? initSignature(...args) : false;
+      },
+    });
+    const result = await harness.runner.execute({
+      plan: { ...makePlan([fill]), spaceId },
+      migrationEdges: [
+        { dirName: '001', migrationHash: 'h1', from: '', to: 'dest', operationCount: 1 },
+      ],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+    expect(harness.driver.executeCalls).toEqual([]);
+    return result.assertNotOk();
+  }
+
+  it.each(['app', 'audit'])(
+    'reports a concurrent change, as a fact, in space %s',
+    async (space) => {
+      expect(await late(space)).toMatchObject({
+        code: 'MIGRATION.CONCURRENT_CHANGE',
+        message:
+          'Migration "001" starts at the empty contract, but the database is at contract c2.',
+        why: 'Another command, such as db migrate or db sign, has changed the contract that is recorded for this database since this run was planned. The failed apply changed nothing.',
+        meta: {
+          reason: 'storageHash',
+          spaceId: space,
+          expectedStorageHash: null,
+          foundStorageHash: 'c2',
+          destinationStorageHash: 'dest',
+          databaseUnchanged: true,
         },
-        readSignature: async (space: string) =>
-          other && !signs
-            ? {
-                storageHash: 'elsewhere',
-                profileHash: 'dest',
-                updatedAt: new Date(0),
-                invariants: [],
-              }
-            : readSignature(space),
       });
-      harness.driver.failUpdateManyWith(new Error('connection dropped'));
-
-      const failure = (
-        await runMigrations(
-          harness,
-          [[checked('first')], [unchecked('second')]],
-          'app',
-          DEFAULT_DATABASE_POLICIES,
-        )
-      ).assertNotOk();
-
-      expect(failure.message).toBe('Operation data_transform.second failed: connection dropped');
-      expect(failure.why).toMatch(expected);
     },
   );
 
-  describe('names the upgrade instructions for a database 8.0.1 stopped, with a signature,', () => {
-    const missing = renameCollection('missing', 'renamed');
-    const whyAfter = async (migrations: readonly (readonly AnyMongoMigrationOperation[])[]) => {
-      const { harness } = harnessWithSignature();
-      const ops = harness.deps.prismaCollectionOps;
-      await ops.initSignature('app', { storageHash: EMPTY_CONTRACT_HASH, profileHash: 'dest' });
-      const result = await runMigrations(harness, migrations);
-      const failure = result.assertNotOk();
-      expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
-      return failure.why;
-    };
-
-    it('before the advice of a check that stops the first of several pending migrations', async () => {
-      expect(await whyAfter([[missing], [unchecked('second')]])).toMatch(
-        /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions \(https:\S+\)\. /,
-      );
-    });
-
-    it.each([
-      ['only one migration is pending', [[missing]]],
-      ['this run recorded a migration before', [[unchecked('first')], [missing]]],
-      [
-        'an operation of this run changed the database',
-        [[unchecked('first'), missing], [unchecked('second')]],
-      ],
-    ])('but not when %s', async (_name, migrations) => {
-      expect(await whyAfter(migrations)).not.toContain('8.0.1');
-    });
-  });
-
-  it('names the operation an error stopped, also when it has nothing to add', async () => {
-    const { harness } = harnessWithSignature(new Error('connection dropped'));
-
-    const failure = (
-      await runMigrations(harness, [[createIndex('users', [{ field: 'n', direction: 1 }])]])
-    ).assertNotOk();
-
-    expect(failure.code).toBe('MIGRATION.EXECUTION_FAILED');
-    expect(failure.message).toMatch(
-      /^Operation index\.users\.create.* failed: connection dropped$/,
-    );
-  });
-
-  it('names what it skipped when a command of the second run throws', async () => {
-    const { harness } = harnessWithSignature(new Error('connection dropped'));
-
-    const failure = (
-      await runMigrations(harness, [
-        [checked('fill'), createIndex('users', [{ field: 'n', direction: 1 }])],
-      ])
-    ).assertNotOk();
-
-    expect(failure.why).toContain('This run skipped 1 of the 2 operations of migration "001"');
-  });
-
-  it('does not say where the next run starts, or how to repair a migration, when the write of its record got no answer', async () => {
-    const { harness, written } = harnessWithSignature();
-    const ops = harness.deps.prismaCollectionOps;
-    const answered = ops.updateSignature;
-    Object.assign(ops, {
-      updateSignature: async (...args: Parameters<typeof answered>) => {
-        await answered(...args);
-        throw new Error('connection dropped');
-      },
-    });
-
-    const failure = (
-      await runMigrations(harness, [[unchecked('first')], [unchecked('second')]])
-    ).assertNotOk();
-
-    expect(written).toEqual(['c1', 'dest']);
-    expect(failure.why).toContain(
-      'This run stopped while it recorded migration "002". Before you change a migration or run the command again, see with migration status whether it is applied.',
-    );
-    expect(failure.why).not.toMatch(/the next run starts|edit its migration\.ts/);
+  it("keeps the code on which Prisma's own space is read again and finished", async () => {
+    expect(await late('_prisma')).toMatchObject({ code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' });
   });
 });
 
-describe('the advice after a stop', () => {
-  const step = (dirName: string, start: number, end: number) => ({
-    edge: { dirName, migrationHash: dirName, from: '', to: '', operationCount: end - start },
-    start,
-    end,
+describe('MongoMigrationRunner, a run whose second migration stops', () => {
+  it('names the recorded migration, and what a re-run repeats of the one that stopped only', async () => {
+    const { why } = (await run([createCollection('orders')], { signed: true })).assertNotOk();
+
+    expect(why).toContain('operations that already ran are skipped');
+    expect(why).not.toContain('an operation with no check');
+    expect(why).toContain(RECORDED);
   });
 
-  it('says nothing about a copy of a recorded migration, which no run repeats', () => {
-    const copy = dataTransform('copy', {
-      run: () => rawAggregate('readings', [{ $unionWith: { coll: 'old' } }, { $out: 'readings' }]),
-    });
-    const operations = [copy, dropCollection('old')];
-    const progress = { ...newApplyProgress(), operations, finished: 1 };
+  const gone = renameCollection('gone', 'kept');
 
-    expect({
-      inOneMigration: outCopyRerunText({ ...progress, migrations: [step('001', 0, 2)] }),
-      recorded: outCopyRerunText({
-        ...progress,
-        migrations: [step('001', 0, 1), step('002', 1, 2)],
-        current: 1,
-      }),
-    }).toEqual({
-      inOneMigration: expect.stringContaining('the copy has no check, so it runs again'),
-      recorded: undefined,
+  it.each([
+    ['keeps the failed check', true, { failedCheck: { operationId: gone.id, phase: 'precheck' } }],
+    [
+      'names only the operation in a run that began without a signature',
+      false,
+      { operationId: gone.id, failedCheck: undefined },
+    ],
+  ])(
+    '%s, since the command line concludes from the failed check where the database is',
+    async (_name, signed, meta) => {
+      const failure = (await run([gone], { signed })).assertNotOk();
+
+      expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
+      expect(failure.why).toContain(RECORDED);
+      expect({ failedCheck: undefined, ...failure.meta }).toMatchObject(meta);
+    },
+  );
+
+  it('names the recorded migration beside an error of the driver', async () => {
+    const lost = new MongoNetworkError('connection closed');
+
+    const failure = (await run([fill], { updateError: lost })).assertNotOk();
+
+    expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: lost });
+    expect(failure.why).toContain(RECORDED);
+  });
+
+  describe('when the connection is lost outside an operation', () => {
+    const lost = new MongoNetworkError('connection closed');
+    const inDoubt = (name: string) =>
+      `The write that records migration "${name}" failed, so it may be recorded or not. migration status shows whether it is still pending.`;
+
+    /** Loses the connection at the call of a write with this number, counted from 1. */
+    const losesCall = (number: number) => {
+      let calls = 0;
+      return () => {
+        calls += 1;
+        return calls === number ? Promise.reject(lost) : Promise.resolve(true);
+      };
+    };
+
+    it('names the recorded migration and the next start when the schema was being compared', async () => {
+      const failure = (await run([fill], { introspectError: lost })).assertNotOk();
+
+      expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: lost });
+      expect(failure.why).toContain(RECORDED);
+    });
+
+    it('names both when a ledger entry was being written, since the signature has not moved', async () => {
+      const writeLedgerEntries = losesCall(2);
+      const failure = (
+        await run([fill], {
+          recordOps: { writeLedgerEntries: async () => void (await writeLedgerEntries()) },
+        })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(RECORDED);
+      expect(failure.why).not.toContain('may be recorded or not');
+    });
+
+    it('names no start when the signature was being written, since nobody knows whether that arrived', async () => {
+      const failure = (
+        await run([fill], { recordOps: { updateSignature: losesCall(1) } })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(`Migration "001" finished and is recorded. ${inDoubt('002')}`);
+      expect(failure.why).not.toContain('the next run starts');
+    });
+
+    it('says the same of the first migration', async () => {
+      const failure = (
+        await run([fill], { recordOps: { initSignature: losesCall(1) } })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(inDoubt('001'));
+      expect(failure.why).not.toMatch(/is recorded|the next run starts/);
+    });
+
+    it('still warns that a copy of the migration that is not recorded runs again', async () => {
+      const copy = dataTransform('move', {
+        run: () => rawAggregate('target', [{ $unionWith: 'source' }, { $out: 'target' }]),
+      });
+
+      const failure = (
+        await run([dropCollection('source')], {
+          first: [copy],
+          recordOps: { writeLedgerEntries: () => Promise.reject(lost) },
+        })
+      ).assertNotOk();
+
+      expect(failure.why).toContain('the copy has no check, so it runs again');
     });
   });
 
-  it('names a collection with a new validator, also from the migration that stopped, by its name at the end, and not one whose validator was removed, only warns or went with the collection', () => {
-    const first = step('001', 0, 7);
-    const second = step('002', 7, 9);
-    const text = recordedMigrationsText(
-      {
-        ...newApplyProgress(),
-        operations: [
-          setValidation('users', { bsonType: 'object' }),
-          collMod('emptied', { validator: { $jsonSchema: { bsonType: 'object' } } }),
-          collMod('emptied', { validator: {} }),
-          setValidation('warned', { bsonType: 'object' }, { validationAction: 'warn' }),
-          setValidation('gone', { bsonType: 'object' }),
-          renameCollection('users', 'members'),
-          dropCollection('gone'),
-          setValidation('orders', { bsonType: 'object' }),
-          setValidation('notReached', { bsonType: 'object' }),
-        ],
-        finished: 8,
-        startedAt: 'c0',
-        migrations: [first, second],
-        current: 1,
-        recorded: [first],
+  it('passes on an error of an operation that neither MongoDB nor its driver raised', async () => {
+    const bug = new TypeError('undefined is not a function');
+
+    await expect(run([fill], { updateError: bug })).rejects.toBe(bug);
+  });
+
+  it('says nothing of a copy that has not begun when the record before it fails', async () => {
+    const lost = new MongoNetworkError('connection closed');
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        writeLedgerEntries: () => Promise.reject(lost),
       },
-      'cipherstash',
-      undefined,
-    );
+    });
+    const copy = dataTransform('copy', { run: () => rawAggregate('items', [{ $out: 'archive' }]) });
 
-    expect(text).toBe(
-      'Migration "001" is recorded, so the next run starts at migration "002". MongoDB now refuses writes to collections members and orders that do not fit the new validator, also from a version of the application that still runs.',
-    );
+    const stopped = harness.runner.execute({
+      plan: makePlan([copy]),
+      migrationEdges: [
+        { dirName: '001', migrationHash: 'h1', from: '', to: 'c1', operationCount: 0 },
+        { dirName: '002', migrationHash: 'h2', from: 'c1', to: 'dest', operationCount: 1 },
+      ],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+
+    await expect(stopped).rejects.toBe(lost);
+    expect(harness.driver.executeCalls).toEqual([]);
+  });
+
+  it('passes on an error of a callback as it is', async () => {
+    const broke = new Error('the progress display broke');
+
+    await expect(
+      run([fill], {
+        callbacks: {
+          onOperationComplete: ({ id }) => {
+            if (id === fill.id) throw broke;
+          },
+        },
+      }),
+    ).rejects.toBe(broke);
   });
 });

@@ -1,0 +1,8 @@
+[
+  {
+    "code": "PSL_DUPLICATE_DECLARATION",
+    "file": "schema.prisma",
+    "line": 5,
+    "message": "The generator \"db\" has the same name as the datasource \"db\". Prisma 6 accepts that, and Prisma 8 does not. Rename the generator; nothing else changes."
+  }
+]

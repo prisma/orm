@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Community Generator → Prisma 8 Extension Analysis"
+description: "What would the 37 community generators of earlier Prisma versions become in Prisma 8? For each, the study names the need behind it, such as validation, GraphQL or diagrams, and how a library that reads the contract could meet it. It also proposes which authors to approach first. Written when Prisma 8 supported only SQL databases."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # Community Generator → Prisma 8 Extension Analysis
+
+> **This page isn't binding.** It belongs to [Extensions](../design/subjects/extensions.md), where you find what has been decided. <!-- recall -->
 
 ## Purpose
 

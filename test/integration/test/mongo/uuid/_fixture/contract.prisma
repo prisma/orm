@@ -1,0 +1,40 @@
+// use prisma-8
+
+type Device {
+  serial Uuid
+  slots  Uuid[]
+}
+
+model Owner {
+  id     Uuid    @id @map("_id")
+  name   String
+  badge  Uuid?
+  tokens Uuid[]
+  device Device?
+  posts  Post[]
+
+  @@map("owners")
+}
+
+model Post {
+  id      Uuid   @id @map("_id")
+  title   String
+  ownerId Uuid
+  owner   Owner  @relation(fields: [ownerId], references: [id])
+
+  @@map("posts")
+}
+
+type Part {
+  data Bytes
+}
+
+model Blob {
+  id    ObjectId @id @map("_id")
+  data  Bytes?
+  parts Bytes[]
+  part  Part?
+  raw   Bson?
+
+  @@map("blobs")
+}

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract snapshots live in a content-addressed store"
+description: "Each contract of a migration or ref is stored once, in `migrations/snapshots/<storage hash>/`, and found by its hash. An entry isn't rewritten, except for an extension's newest contract and for the capabilities and profile hash of the emitted contract. Contracts that differ only outside storage share an entry. The store never holds the source, and no contract space may be called `snapshots`."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 240 — Contract snapshots live in a content-addressed store
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**.
 

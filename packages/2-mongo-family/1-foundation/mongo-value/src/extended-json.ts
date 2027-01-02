@@ -162,17 +162,31 @@ const WRITERS: ReadonlyMap<string, Writer> = new Map<string, Writer>([
   ['MaxKey', () => ({ $maxKey: 1 })],
 ]);
 
+/** Refuses a value that is inside itself, and otherwise notes that what follows is inside it. */
+function enter(value: object, path: string, writing: Writing): void {
+  if (writing.ancestors.has(value)) {
+    refuse(path, 'a circular reference', 'write a document that does not contain itself');
+  }
+  writing.ancestors.add(value);
+}
+
 function writeCode(value: object, path: string, writing: Writing): object {
   const code = textMember(value, 'code', path);
   const scope: unknown = Reflect.get(value, 'scope');
-  return scope === undefined || scope === null
-    ? { $code: code }
-    : { $code: code, $scope: write(scope, child(path, '$scope'), writing) };
+  if (scope === undefined || scope === null) return { $code: code };
+  enter(value, path, writing);
+  const written = write(scope, child(path, '$scope'), writing);
+  writing.ancestors.delete(value);
+  return { $code: code, $scope: written };
 }
 
 function writeBsonInstance(value: object, tag: string, path: string, writing: Writing): unknown {
   if (tag === 'DBRef') {
-    return refuse(path, 'a DBRef', 'write the document { $ref: "…", $id: … } instead');
+    return refuse(
+      path,
+      'a DBRef',
+      'write the document { $ref: "…", $id: … } instead, with its $db and other fields if it has them',
+    );
   }
   const writer = WRITERS.get(tag);
   if (writer === undefined && tag !== 'Code') {
@@ -223,10 +237,7 @@ function refuseToJson(value: object, path: string): void {
 
 function writeMembers(value: object, path: string, writing: Writing): unknown {
   refuseToJson(value, path);
-  if (writing.ancestors.has(value)) {
-    return refuse(path, 'a circular reference', 'write a document that does not contain itself');
-  }
-  writing.ancestors.add(value);
+  enter(value, path, writing);
   let changed = false;
   const member = (key: string | number, entry: unknown) => {
     const written = write(entry, child(path, key), writing);

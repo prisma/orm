@@ -7,7 +7,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // Port of prisma/prisma@a6d0155 packages/client/tests/functional/composites/list/upsert-update.ts
 // (mongodb matrix entry). Upstream seeds a row (commentListDataB — three contents), then calls
 // `upsert` so the update branch runs (record already exists). The `create: {}` arg is
-// present but unused (becomes $setOnInsert with no fields in Prisma 8).
+// present but unused, because a document matches.
 //
 // commentListDataB:
 //   contents: [

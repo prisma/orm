@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Operation idempotency classification & enforcement"
+description: "The runner runs an operation's postchecks first, and skips it if there are any and all hold. So before the run, postchecks may all hold only if the operation's full effect is in place. Where that can't be checked reliably, there is a weaker postcheck or none. At the end, the database is compared with the end contract. An existing database is adopted with `db sign`, not by replaying migrations."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 038 — Operation idempotency classification & enforcement
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Decision
 
@@ -41,14 +50,14 @@ An `autoincrement()` default is different: `setDefault` then creates and attache
 
 The Postgres, SQLite and MongoDB runners all do the same thing for each operation:
 
-1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips.
+1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips. Before MongoDB's runner skips a `createIndex`, it [waits until the index is finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished).
 2. **Prechecks.** Run the prechecks. If one fails, halt with `MIGRATION.PRECHECK_FAILED`.
 3. **Execute.** Run the operation's statements or commands. On a database error, halt.
 4. **Postchecks again.** If one fails, halt with `MIGRATION.POSTCHECK_FAILED`.
 
-After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move to that contract. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination.
+After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the last migration isn't recorded. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination. If the only differences there are indexes that MongoDB is still creating, the runner waits and compares again ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished)). If one is gone after this wait, and nothing else differs except indexes that are still unfinished, the wait has failed: neither the contract nor the migration is wrong.
 
-Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied. Its runner records each migration when its operations have finished, so the next run starts at the migration that stopped, and relies on step 1 to pass over the operations of that migration only. The comparison with the end contract follows the last migration, so when it fails, the migrations before stay recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)).
+Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied, and the next run relies on step 1 to pass over them.
 
 The runner options `prechecks`, `postchecks` and `idempotencyChecks` can each turn a step off. Step 1 runs only when both postchecks and idempotency checks are on.
 
@@ -63,6 +72,7 @@ Separately, the SQL runners skip every operation of a migration when the signatu
 | Prechecks hold, execution fails | Halt with the database error |
 | Prechecks hold, execution succeeds, a postcheck fails | Halt: `MIGRATION.POSTCHECK_FAILED` |
 | All operations done, database differs from the end contract | Halt: `MIGRATION.SCHEMA_VERIFY_FAILED` |
+| All operations done, and on MongoDB an index for which the runner waited is gone, and nothing else differs except indexes that are still unfinished | Halt: `MIGRATION.EXECUTION_FAILED` |
 
 ## What a postcheck compares
 
@@ -90,7 +100,7 @@ What each target checks, beyond "an object with this name exists":
   - `replaceStoredValue`, `removeStoredValue`: unlike the others, these read rows, as a data transform does. The postcheck states that no row holds the old value in the column. So the runner skips the operation when no row holds the value, before or after it ran. `removeStoredValue` on a scalar column has a precheck that the column takes NULL or that no row holds the value, so on a required column it fails only while rows hold the value.
 - **MongoDB.**
   - `createIndex`: the keys and every option that tells two indexes apart: `unique` and `sparse` (set or not), the TTL, the partial filter, the wildcard projection, the collation, and for a text index the key, weights and languages as MongoDB lists them. The list of options has one source, `MONGO_INDEX_OPTION_KEYS` in `mongo-schema-ir`, which the planner, the schema verifier and the postcheck share. It is checked both ways at compile time: the list fails to compile when it misses an index option of the schema IR, and the postcheck fails to compile when the list misses an option `createIndex` accepts. `name` is left out on purpose, since the name is not part of an index's definition. MongoDB returns index options as they were given, so these are document comparisons, with two exceptions where it fills in defaults. A collation given by the call is compared on the fields given, since MongoDB fills in the rest; a call with no collation requires the live index to have none, because the verifier reports a collation the contract does not give as drift. A text index's weights and languages are compared with MongoDB's defaults filled in.
-  - `collMod` that sets a validator: the whole validator document, also when it is only a `$jsonSchema`. A `collMod` that `8.0.1` wrote with only a `$jsonSchema` compares the `$jsonSchema` body, and keeps that check.
+  - `collMod` that sets a validator: the whole validator document. For a validator that is only a `$jsonSchema`, the `$jsonSchema` body.
 
 ### Where a postcheck is weaker than the full effect
 
@@ -103,6 +113,7 @@ Each weak case, and what catches a difference:
 - **A column type compared by type OID.** This happens when the column's data type cannot read the text `format_type` prints, such as some raw types. The OID ignores modifiers, so `varchar(20)` passes a check for `varchar(50)`. The final check compares the full type and fails the run.
 - **A column type compared as `format_type` text.** This is text Postgres prints. The plan predicts it the same way the final check does, so a wrong prediction makes the postcheck fail after a correct change. It does not cause a skip.
 - **Postgres `createTable`.** The postcheck checks the relation kind, not the columns. The final check compares the columns.
+- **A MongoDB index.** MongoDB lists an index before it is finished, so the postcheck can hold for one that MongoDB still removes. The runner [waits until the index is finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished) before it skips the operation. If the index has disappeared before the wait begins, the operation runs. If the wait ends in an error, for example because a value repeats, the run stops.
 - **No postcheck at all.** `setDefault` with a literal or function default. The final check compares the value.
 
 On Postgres and SQLite the final check runs inside the migration's transaction, so a failure rolls back the whole run. On MongoDB earlier operations stay applied.
@@ -121,10 +132,10 @@ The migration runner applies a sequence of operations defined on an edge from `f
 
 The skip in step 1 decides the outcome when the database does not match the migration's start state:
 
-- A database with no contract signature. `db migrate` runs every operation of every migration against whatever is there. This works when the database is at or behind each migration's state: an operation already applied is skipped, and the rest run. A database that is already ahead of a migration stops at that migration's precheck. For example, migration A adds `x int4` and migration B changes it to `int8`. On a database that already has `x int8`, A's postcheck does not hold, because the type differs, and A's precheck fails, because `x` exists. The run halts with `MIGRATION.PRECHECK_FAILED`. An existing database is adopted with `db sign` instead, which writes the signature for the contract the database already satisfies ([Adopting](../../design/10-domains/migration/user-journeys.md#adopting)).
+- A database with no contract signature. `db migrate` runs every operation of every migration against whatever is there. This works when the database is at or behind each migration's state: an operation already applied is skipped, and the rest run. A database that is already ahead of a migration stops at that migration's precheck. For example, migration A adds `x int4` and migration B changes it to `int8`. On a database that already has `x int8`, A's postcheck does not hold, because the type differs, and A's precheck fails, because `x` exists. The run halts with `MIGRATION.PRECHECK_FAILED`. An existing database is adopted with `db sign` instead, which writes the signature for the contract the database already satisfies ([Adopting](../../reference/migration-user-journeys.md#adopting)).
 - `db init` and `db update`, which plan from the live database.
 - A database that drifted from its signature, or a hand-written migration whose operations do not match the database.
-- MongoDB only: running a migration again that stopped part way.
+- MongoDB only: running again after a partial failure.
 
 ## Problem
 
@@ -251,13 +262,13 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - Every postcheck must be reviewed against the rule; a weak postcheck silently skips work
 - Some operations carry no postcheck and rely on the final check against the end contract
-- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. MongoDB, which records each migration of a run, writes no signature while every operation was found done, so that a second run gets the same advice.
+- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`.
 
 ## Implementation notes
 
 - Postgres and SQLite express checks as SQL statements that return one boolean ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
 - Operations carry no `idempotency` field, and the ledger records migrations, not operation identities or fingerprints.
-- Map runner outcomes to stable errors per [ADR 027](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md).
+- Map runner outcomes to stable errors per [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ## Testing
 
@@ -267,7 +278,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 ## References
 
-- [ADR 027 — Error envelope & stable codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)
 - [ADR 028 — Migration structure & operations](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)
 - [ADR 037 — Transactional DDL fallback & compensation](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)
 - [ADR 039 — Migration graph path resolution & integrity](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md)

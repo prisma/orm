@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Adapter SPI for lowering relational AST"
+description: "The adapter of a SQL database turns the query tree into SQL and parameters. The same tree, contract and adapter version always give the same SQL, and golden tests check it. Query code reads the contract's capabilities and never asks which database it is. Changing what a query does or returns is breaking, but the text of the SQL may change in any release. Without a safe fallback, the adapter fails."
+x-belongs-to: "/design/subjects/databases.md"
+---
+
 # ADR 016 — Adapter SPI for lowering relational AST
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 ## Context
 

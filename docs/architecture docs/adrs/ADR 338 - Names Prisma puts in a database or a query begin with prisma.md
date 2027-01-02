@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Names Prisma puts in a database or a query begin with `prisma`"
+description: "What Prisma stores for itself in a user's database is in the schema `prisma` on PostgreSQL, and is named `prisma_<what it is>` elsewhere. If a user's object is in the way, the command stops and changes nothing. Names of locks are exempt. Aliases in generated queries are meant to follow the rule. Prisma 8 leaves the table `_prisma_migrations` of Prisma 7 alone."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 338 — Names Prisma puts in a database or a query begin with `prisma`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-26

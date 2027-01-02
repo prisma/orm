@@ -14,6 +14,7 @@ import type {
   PlanOrigin,
   ResolvedMigrationStatement,
   ResolvedRenameStatement,
+  SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -26,6 +27,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { ownedByAnotherSpace } from './mongo-collection-ownership';
 import { collectionPlanOf, collectionPlanSchemasOf } from './mongo-collection-plan';
 import {
   backfillTransform,
@@ -37,7 +39,6 @@ import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
-import { originContractCollections, replacedValidatorWarning } from './mongo-replaced-validators';
 import {
   type DiscriminatorFilter,
   type OrderedRewrite,
@@ -74,11 +75,7 @@ import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
-import {
-  DropCollectionCall,
-  RenameCollectionCall,
-  ReplaceStoredValueCall,
-} from './op-factory-call';
+import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
   reservedCollectionMappedBy,
@@ -91,7 +88,7 @@ export type PlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: FrameworkOpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan, and for each validator the plan replaces that holds a condition no contract has. */
+      /** One for each change a collection's control policy left out of the plan. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -100,7 +97,7 @@ type MongoPlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: OpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan, and for each validator the plan replaces that holds a condition no contract has. */
+      /** One for each change a collection's control policy left out of the plan. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -171,6 +168,8 @@ export interface MongoPlanOptions {
   /** The `--rename` statements, resolved. */
   readonly statements: readonly ResolvedMigrationStatement[];
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
+  /** Asked before a collection the contract does not declare is dropped or renamed: another contract space may own it. */
+  readonly ownership?: SchemaOwnership;
   /**
    * POSIX-relative path from the migration package dir to
    * `migrations/snapshots`, e.g. `'../../snapshots'`. Threaded straight
@@ -206,6 +205,7 @@ function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
     readonly statementCalls?: StatementCalls;
+    readonly ownership?: SchemaOwnership;
   },
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
@@ -226,18 +226,12 @@ function planMongoCalls(
     ...schemas.destination.collectionNames,
   ]);
 
-  const collectionRenames = (options.statementCalls?.collectionRenames ?? []).filter(
-    (call) => call instanceof RenameCollectionCall,
-  );
-  const renamedCollections: ReadonlyMap<string, string> =
-    options.statementCalls?.renamedCollections ?? new Map();
-  const originCollections = originContractCollections(options.fromContract, renamedCollections);
-
   for (const collName of [...allCollectionNames].sort()) {
+    if (ownedByAnotherSpace(collName, contract, options.ownership)) continue;
     const plan = collectionPlanOf(collName, schemas, {
       contract,
       fromContract: options.fromContract,
-      renamedCollections,
+      renamedCollections: options.statementCalls?.renamedCollections ?? new Map(),
     });
     if (plan.kind === 'leftOut') {
       warnings.push(
@@ -250,18 +244,6 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
-    if (schema.fromDatabase && planned.validatorOps.length > 0) {
-      const replaced = replacedValidatorWarning(
-        collName,
-        schemas.origin.collection(collName),
-        [
-          originCollections.get(collName)?.validator,
-          schemas.destination.collection(collName)?.validator,
-        ],
-        collectionRenames.find(({ to }) => to === collName)?.from,
-      );
-      if (replaced !== undefined) warnings.push(replaced);
-    }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);
@@ -350,6 +332,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       fromContract: options.fromContract,
       contract: mongoContractOf(options.contract),
       schema: mongoSchemaOf(options.schema),
+      ownership: options.ownership,
       planWithout: (leftOut) => {
         const without = {
           ...options,

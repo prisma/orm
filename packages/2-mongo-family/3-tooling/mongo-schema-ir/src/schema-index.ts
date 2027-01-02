@@ -7,6 +7,7 @@ import type { MongoSchemaVisitor } from './visitor';
 export interface MongoSchemaIndexOptions {
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
+  readonly building?: boolean | undefined;
   readonly unique?: boolean | undefined;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -24,6 +25,8 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly id: string;
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
+  /** True while MongoDB still fills the index, on any shard of a cluster, and can still remove it. Absent once it is finished. */
+  readonly building?: boolean | undefined;
   readonly unique: boolean;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -39,6 +42,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
     this.id = options.name;
     this.name = options.name;
     this.keys = options.keys;
+    this.building = options.building;
     this.unique = options.unique ?? false;
     this.sparse = options.sparse;
     this.expireAfterSeconds = options.expireAfterSeconds;

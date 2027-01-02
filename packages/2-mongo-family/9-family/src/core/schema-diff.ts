@@ -1,5 +1,6 @@
 import type { ControlPolicy } from '@internal/contract/types';
 import type {
+  DiffSubjectGranularity,
   NodeMismatchExplanation,
   SchemaDiffIssue,
   VerifierOutcome,
@@ -21,8 +22,7 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names one
- * condition a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
+ * 'options']` for an auxiliary — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -69,6 +69,19 @@ function emitMongoIssueUnderControlPolicy(
     failures.push(issue);
   }
   return outcome;
+}
+
+function isCollectionIssue(issue: SchemaDiffIssue): boolean {
+  return issue.path.length === 1;
+}
+
+export function classifyDiffSubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity {
+  return isCollectionIssue(issue) ? 'entity' : 'auxiliary';
+}
+
+/** The kind a contract's storage lists the issue's subject under, which `db verify` compares with the collections the contract spaces declare. */
+export function classifyDiffEntityKind(issue: SchemaDiffIssue): string | undefined {
+  return isCollectionIssue(issue) ? 'collection' : undefined;
 }
 
 export function diffMongoSchemas(
@@ -125,23 +138,10 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
-/** What `db verify` says of a condition or a validator that only the database has. The command's own advice is `db update`, which deletes it on a managed collection, or a change of the contract, which cannot hold it. */
-function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchExplanation {
-  if (controlPolicy === 'managed') {
-    return {
-      cause: 'differs',
-      text: `Somebody added ${what} by hand, and the database may hold the only copy. A contract cannot hold it, and db update removes it, so ask first what it is for. The error reference says how to keep it, under MIGRATION.PRECHECK_FAILED`,
-    };
-  }
-  const accept =
-    controlPolicy === 'tolerated'
-      ? ". With controlPolicy: 'external', db verify --strict accepts it, but Prisma then plans neither the collection nor its indexes for a new database, so you create by hand what the earlier migrations do not"
-      : '';
-  return {
-    cause: 'differs',
-    text: `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}${accept}`,
-  };
-}
+const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
+  text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.',
+  cause: 'in-progress',
+};
 
 function diffIndexes(
   collName: string,
@@ -160,13 +160,16 @@ function diffIndexes(
 
   for (const [key, idx] of expectedLookup) {
     const liveIdx = liveLookup.get(key);
-    if (liveIdx === undefined || liveIdx.name !== idx.name) {
+    const unfinished =
+      liveIdx?.name === idx.name && liveIdx.building ? UNFINISHED_INDEX_EXPLANATION : undefined;
+    if (liveIdx?.name !== idx.name || unfinished !== undefined) {
       emitMongoIssueUnderControlPolicy(
         collectionControlPolicy,
         {
           path: [collName, `index:${idx.name}`],
           expected: idx,
           ...ifDefined('actual', liveIdx),
+          ...ifDefined('explanation', unfinished),
         },
         'fail',
         failures,
@@ -222,7 +225,6 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
-        explanation: addedByHand('this validator', collectionControlPolicy),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -249,20 +251,6 @@ function diffValidator(
         actual: liveVal,
       },
       'fail',
-      failures,
-      warnings,
-    );
-  }
-
-  for (const condition of Object.keys(liveVal.otherConditions ?? {})) {
-    emitMongoIssueUnderControlPolicy(
-      collectionControlPolicy,
-      {
-        path: [collName, `validator:${condition}`],
-        actual: liveVal,
-        explanation: addedByHand(`the condition ${condition}`, collectionControlPolicy),
-      },
-      strict ? 'fail' : 'warn',
       failures,
       warnings,
     );

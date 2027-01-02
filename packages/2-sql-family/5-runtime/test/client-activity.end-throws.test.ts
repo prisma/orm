@@ -12,7 +12,7 @@ vi.mock('@internal/framework-components/runtime', async (importOriginal) => {
     ...original,
     startClientActivity: async (...args: Parameters<typeof original.startClientActivity>) => {
       const run = await original.startClientActivity(...args);
-      return Object.assign(Object.create(run), {
+      return Object.assign(run, {
         end: () => {
           throw endFailure;
         },

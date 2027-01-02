@@ -18,6 +18,11 @@ export function isFatal(error: unknown): boolean {
   return error instanceof Error && 'fatal' in error && error.fatal === true;
 }
 
+/** MySQL's error for a statement `KILL QUERY` cancelled (`ER_QUERY_INTERRUPTED`). The package marks it fatal when it arrives in the middle of a result, but the connection stays usable. */
+export function isQueryInterrupted(error: unknown): boolean {
+  return error instanceof Error && 'errno' in error && error.errno === 1317;
+}
+
 function serverMessage(error: Error): string {
   return isMariadbError(error) ? (error.sqlMessage ?? error.message) : error.message;
 }

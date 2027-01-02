@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Deterministic Naming Scheme for Constraints"
+description: "A constraint or index without a name gets one built from table, columns and a suffix, such as `post_user_id_fkey`. For an index, this is only the first part, and a hash of its content follows. `name:` on an index is such a first part, and `map:` is the exact name. The rules here on lower case, shortening with SHA-1 and hashes of names are not how it works today."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 009 — Deterministic Naming Scheme for Constraints
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

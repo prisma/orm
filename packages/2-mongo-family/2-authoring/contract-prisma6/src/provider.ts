@@ -11,9 +11,14 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
-import { prisma6Diagnostic } from './diagnostics';
-import { interpretPrisma6Documents, type Prisma6Document } from './interpreter';
+import { parserDiagnostic, prisma6Diagnostic } from './diagnostics';
+import {
+  INTERPRETATION_FAILED,
+  interpretPrisma6Documents,
+  type Prisma6Document,
+} from './interpreter';
 import type { Prisma6TargetBinding } from './target-binding';
+import { readableSchema } from './unreadable-names';
 
 export interface Prisma6ContractOptions {
   readonly binding: Prisma6TargetBinding;
@@ -30,12 +35,9 @@ function mapParseDiagnostics(
   sourceFile: SourceFile,
   sourceId: string,
 ): ContractSourceDiagnostic[] {
-  return diagnostics.map((diagnostic) => ({
-    code: diagnostic.code,
-    message: diagnostic.message,
-    sourceId,
-    span: sourceFile.rangeToPslSpan(diagnostic.range),
-  }));
+  return diagnostics.map((diagnostic) =>
+    parserDiagnostic(diagnostic, sourceId, sourceFile.rangeToPslSpan(diagnostic.range)),
+  );
 }
 
 interface SchemaFile {
@@ -63,6 +65,9 @@ async function listSchemaFiles(absolutePath: string, displayPath: string): Promi
   }
   return files;
 }
+
+const CHECK_PATH =
+  'Check that prisma6Schema() in prisma.config.ts names your Prisma 6 schema, and that you can read it.';
 
 function isMissingPath(error: unknown): boolean {
   return error instanceof Error && Reflect.get(error, 'code') === 'ENOENT';
@@ -105,32 +110,39 @@ export function prisma6Contract(
           const cause = String(error);
           const message = isMissingPath(error)
             ? `There is no file or directory at "${schemaPath}". Fix the path passed to prisma6Schema() in prisma.config.ts.`
-            : cause;
+            : `${cause}. ${CHECK_PATH}`;
           return readFailure(schemaPath, message, { schemaPath, absolutePath, cause });
         }
         if (files.length === 0) {
           return readFailure(
             schemaPath,
-            `The schema directory "${schemaPath}" contains no .prisma file.`,
+            `The schema directory "${schemaPath}" contains no .prisma file. ${CHECK_PATH}`,
             { schemaPath, absolutePath },
           );
         }
         const documents: Prisma6Document[] = [];
         const seedDiagnostics: ContractSourceDiagnostic[] = [];
+        const unreadableNames: ContractSourceDiagnostic[] = [];
         for (const file of files) {
           let schema: string;
           try {
             schema = await readFile(file.absolutePath, 'utf-8');
           } catch (error) {
             const message = String(error);
-            return readFailure(file.sourceId, message, {
+            return readFailure(file.sourceId, `${message}. ${CHECK_PATH}`, {
               schemaPath: file.sourceId,
               absoluteSchemaPath: file.absolutePath,
               cause: message,
             });
           }
-          const { document, sources, diagnostics } = parse(schema, file.sourceId, parserOptions);
+          const read = readableSchema(schema);
+          const { document, sources, diagnostics } = parse(read.text, file.sourceId, parserOptions);
           const sourceFile = sources.sourceFileFor(document.syntax);
+          for (const { code, message, start, end } of read.unreadable) {
+            const range = { start: sourceFile.positionAt(start), end: sourceFile.positionAt(end) };
+            const span = sourceFile.rangeToPslSpan(range);
+            unreadableNames.push({ code, message, sourceId: file.sourceId, span });
+          }
           seedDiagnostics.push(...mapParseDiagnostics(diagnostics, sourceFile, file.sourceId));
           documents.push({ document, sources, sourceFile, sourceId: file.sourceId });
         }
@@ -140,6 +152,7 @@ export function prisma6Contract(
           const interpreted = interpretPrisma6Documents({
             documents,
             seedDiagnostics,
+            unreadableNames,
             binding: options.binding,
             generatorFunctions: context.generatorFunctions,
             authoringContributions: context.authoringContributions,
@@ -159,7 +172,7 @@ export function prisma6Contract(
         } catch (error) {
           if (!isStructuredError(error)) throw error;
           return notOk({
-            summary: 'Prisma 6 MongoDB schema interpretation failed',
+            summary: INTERPRETATION_FAILED,
             diagnostics: [
               prisma6Diagnostic(
                 'PSL.PRISMA6_MONGO_CONTRACT_INVALID',

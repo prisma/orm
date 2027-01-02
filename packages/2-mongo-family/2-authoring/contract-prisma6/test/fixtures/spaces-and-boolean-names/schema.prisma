@@ -1,0 +1,25 @@
+generator	NaN {
+  provider = "prisma-client-js"
+  NaN      = "x"
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "}"]
+  Infinity      = a.b
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  title DateTime @default(now()) // a comment
+  true　Boolean
+  false String @db.ObjectId
+
+  @@index([true, title])
+  @@unique([false])
+}

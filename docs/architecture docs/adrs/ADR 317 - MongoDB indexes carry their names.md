@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "MongoDB indexes carry their names"
+description: "Each index in a MongoDB contract has a name: the written one, MongoDB's default such as `email_1`, or Prisma 6's for a Prisma 6 schema. Two indexes of a collection with one name are refused. Migrations create, drop and check an index by name. The planner pairs indexes by content, without a hash in the name, and drops and creates one whose name changed. `db verify` reports a different name."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 317 — MongoDB indexes carry their names
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Builds on:** [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md), [ADR 306 — One plain-data definition and one builder per family](ADR%20306%20-%20One%20plain-data%20definition%20and%20one%20builder%20per%20family.md)
@@ -83,7 +94,7 @@ The migration planner pairs an index of the starting state with an index of the 
 
 This is why a MongoDB index name holds no content hash, unlike the SQL family's index names ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). SQL puts a hash of an index's content into its name because Postgres rewrites expression text, so SQL cannot compare two indexes' content directly and compares their names instead. MongoDB index content can be compared for equality exactly, so the planner compares the content itself, and the name only has to be the name the database holds.
 
-A pair whose content matches but whose names differ is planned as a drop and then a create, because MongoDB cannot rename an index. A pair with the same name and the same content plans nothing. Drops run before creates in every plan, which MongoDB needs: it refuses an index with the content of one it already holds.
+A pair whose content matches but whose names differ is planned as a drop and then a create, because MongoDB cannot rename an index. A pair with the same name and the same content plans nothing, unless the index in the database [isn't finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished); then it plans the create. Drops run before creates in every plan, which MongoDB needs: it refuses an index with the content of one it already holds.
 
 ## Schemas read from a database
 
@@ -125,7 +136,7 @@ Both factories accept a call without a name. Then the index is named after its k
 
 ## `db verify`
 
-`db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`.
+`db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`. An index under the contract's name that [isn't finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished) is a failure, too, and its explanation says so.
 
 ## Consequences
 

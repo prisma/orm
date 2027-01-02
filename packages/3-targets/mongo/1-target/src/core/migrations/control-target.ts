@@ -43,7 +43,6 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
-import { handWrittenConditionsFailure } from './mongo-hand-written-conditions';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -80,7 +79,7 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
 /**
  * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; a space whose leftover signature the run removed has none; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
  */
-function signaturesMovedAfterPolicies(
+function signatureMovedByAnotherRun(
   before: ReadonlyMap<string, ContractSignatureRecord>,
   after: ReadonlyMap<string, ContractSignatureRecord>,
   leftAt: ReadonlyMap<string, string | null>,
@@ -257,13 +256,6 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             );
             if (!checked.ok) return notOk(checked.failure);
           }
-          cachedDeps ??= family.createRunnerDependencies({ driver });
-          const handWritten = await handWrittenConditionsFailure(
-            cachedDeps,
-            perSpaceOptions,
-            expectedDatabasePolicies,
-          );
-          if (handWritten !== undefined) return notOk(handWritten);
           const contracts = perSpaceOptions.map((opts) =>
             blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
               opts.destinationContract,
@@ -312,7 +304,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           }
           const { removedSignatures } = removal;
           if (signaturesBefore !== undefined) {
-            const moved = signaturesMovedAfterPolicies(
+            const moved = signatureMovedByAnotherRun(
               signaturesBefore,
               await family.readAllSignatures({ driver }),
               new Map<string, string | null>([

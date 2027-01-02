@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Aggregate descriptor guide"
+description: "How does a database package or an extension add an aggregate, such as `median`, to the query builder and the ORM client? It explains what to declare: name, accepted inputs, result type, the value for no rows, and the SQL. It also has tables of what PostgreSQL's and SQLite's own aggregates return."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # Aggregate descriptor guide
+
+> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
 
 A codec says how one value converts. An aggregate is a *new* value the database computes from many, and what it returns is a property of the operation, the target, and sometimes the input — `sum` over PostgreSQL's `int4` is an `int8`, over its `int8` a `numeric`, and over SQLite's integers an integer that only the bigint codec carries. None of that is derivable from the input codec, so it is declared separately, as `SqlAggregateDescriptor` contributions on `types.aggregateDescriptors`, a sibling of `codecTypes`.
 
@@ -170,7 +179,7 @@ const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percen
 db.orm.public.User.include('posts', (posts) => posts.percentile('views'));
 ```
 
-A custom collection class, passed in a client's `collections` option, sits outside that check, and its own members take precedence: a member whose name an operation also carries keeps the name, and the collection installs no reducer for that operation. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
+This check doesn't cover a collection class that an application writes and passes in the client's `collections` option. When such a class has a method with the name of an aggregate, the method of the class runs, and the aggregate can't be called on that collection. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
 
 ## What a consumer stamps
 
@@ -189,7 +198,7 @@ The aggregate map is emitted into `contract.d.ts` only; `contract.json` carries 
 TypeError: aggregate.bitOr is not a function
 ```
 
-An include reducer fails the same way — `posts.bitOr('weight')` — because the collection installs one reducer per operation the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
+An include reducer fails the same way — `posts.bitOr('weight')` — because a collection only has methods for the aggregates that the client's database and extensions provide. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
 
 The fix is to make the two agree. Either compose the extension into the runtime that builds `db`, or re-emit the contract from a configuration that omits it, which withdraws the operation from the types as well.
 

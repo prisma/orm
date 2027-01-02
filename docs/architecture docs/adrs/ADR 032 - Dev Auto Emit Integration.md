@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dev Auto-Emit Integration (Vite/Next/esbuild)"
+description: "Prisma provides plugins for build tools that emit the contract when its source changes, wait briefly to gather several changes, and show errors in the dev server. ADR 008 has the rules for when a contract is emitted."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 032 — Dev Auto-Emit Integration (Vite/Next/esbuild)
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

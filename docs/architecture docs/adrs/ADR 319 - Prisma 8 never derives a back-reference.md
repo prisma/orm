@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 never derives a back-reference"
+description: "A model has a relation only if its author wrote it on that model. To load a user's posts, declare `posts Post[]` on `User`, or `rel.hasMany(...)` in TypeScript. This is optional: a contract with only the side of the foreign key is valid. Prisma never makes up the field or its name. `contract infer` writes both sides into the file, where the author can change them."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 319 — Prisma 8 never derives a back-reference
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-14

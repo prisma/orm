@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Code shared by several targets' type implementations lives in one package"
+description: "Value logic that the types of several databases use, such as finding `Temporal` or checking decimal text, lives in `@internal/type-implementations`, in `packages/3-targets/0-shared/`. It depends on no database and no family, and holds no codec classes, SQL or errors: each target keeps its own. It is published inside `@prisma/orm-framework`, so that a process has one copy."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 314 — Code shared by several targets' type implementations lives in one package
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Amends:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md)

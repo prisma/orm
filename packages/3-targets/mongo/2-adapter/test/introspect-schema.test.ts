@@ -6,10 +6,14 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { BSONRegExp, type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  assertIndexStateReadable,
+  introspectSchema,
+  isDefaultIdIndex,
+} from '../src/core/introspect-schema';
 
 let replSet: MongoMemoryReplSet;
 let client: MongoClient;
@@ -40,6 +44,12 @@ beforeEach(async () => {
 });
 
 describe('introspectSchema', () => {
+  it('may read which indexes are being built', async () => {
+    await db.createCollection('prisma_signatures');
+
+    await expect(assertIndexStateReadable(db)).resolves.toBeUndefined();
+  });
+
   it('returns empty IR for empty database', async () => {
     const ir = await introspectSchema(db);
 
@@ -143,22 +153,6 @@ describe('introspectSchema', () => {
       { owner: { $eq: owner } },
     ]);
     expect(orders?.validator?.jsonSchema).toStrictEqual({ properties });
-  });
-
-  it('keeps the conditions beside a $jsonSchema, with the options of a regular expression', async () => {
-    const otherConditions = { $nor: [{ name: new BSONRegExp('a  b', 'ix') }] };
-    await db.createCollection('orders', {
-      validator: { $jsonSchema: { bsonType: 'object' }, ...otherConditions },
-    });
-    await db.createCollection('emptied', { validator: {} });
-
-    const ir = await introspectSchema(db);
-
-    expect(ir.collection('orders')?.validator).toMatchObject({
-      jsonSchema: { bsonType: 'object' },
-      otherConditions,
-    });
-    expect(ir.collection('emptied')?.validator).toBeUndefined();
   });
 
   it('introspects validators', async () => {
@@ -312,26 +306,38 @@ describe('introspectSchema', () => {
   describe('defensive parsing paths (synthesized inputs)', () => {
     type IndexDoc = Record<string, unknown>;
     type CollectionInfo = Record<string, unknown>;
+    interface ShardStatistics {
+      readonly building?: readonly string[];
+      readonly finished?: readonly string[];
+    }
 
     function makeDb(
       collections: ReadonlyArray<{
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
+        /** What each shard's statistics say. Defaults to a single shard that has finished every index. */
+        readonly shards?: readonly ShardStatistics[] | Error;
       }>,
     ): Db {
+      const named = (name: string) => collections.find((c) => c.info['name'] === name);
+      const statisticsOf = (name: string) => {
+        const collection = named(name);
+        const shards = collection?.shards;
+        if (shards instanceof Error) throw shards;
+        const finished = collection?.indexes.map((index) => String(index['name'])) ?? [];
+        return (shards ?? [{ finished }]).map(({ building = [], finished = [] }) => ({
+          indexBuilds: building,
+          indexSizes: Object.fromEntries([...building, ...finished].map((index) => [index, 4096])),
+        }));
+      };
       const fake = {
+        databaseName: 'shop',
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),
         collection: (name: string) => ({
-          listIndexes: () => ({
-            toArray: async () => {
-              const found = collections.find(
-                (c) => (c.info['name'] as string | undefined) === name,
-              );
-              return found ? [...found.indexes] : [];
-            },
-          }),
+          listIndexes: () => ({ toArray: async () => named(name)?.indexes ?? [] }),
+          aggregate: () => ({ toArray: async () => statisticsOf(name) }),
         }),
       };
       return fake as unknown as Db;
@@ -345,7 +351,125 @@ describe('introspectSchema', () => {
       expect(isDefaultIdIndex({ key: { _id: 1 } })).toBe(true);
     });
 
-    it('keeps the conditions of a validator without a $jsonSchema', async () => {
+    describe('an index whose build has not ended', () => {
+      const introspected = async (shards: readonly ShardStatistics[] | Error) => {
+        const ir = await introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [
+                { name: '_id_', key: { _id: 1 } },
+                { name: 'ready', key: { a: 1 } },
+                { name: 'new', key: { b: 1 } },
+              ],
+              shards,
+            },
+          ]),
+        );
+        return ir.collection('users')?.indexes.map(({ name, building }) => ({ name, building }));
+      };
+      const finished = ['_id_', 'ready', 'new'];
+      const unfinished = [
+        { name: 'ready', building: undefined },
+        { name: 'new', building: true },
+      ];
+
+      it('is marked when one of several shards is still building it', async () => {
+        expect(
+          await introspected([{ finished }, { building: ['new'], finished: ['_id_', 'ready'] }]),
+        ).toEqual(unfinished);
+      });
+
+      it('counts as finished when no shard is still building it, also if one lacks it', async () => {
+        expect(await introspected([{ finished }, { finished: ['_id_', 'ready'] }])).toEqual([
+          { name: 'ready', building: undefined },
+          { name: 'new', building: undefined },
+        ]);
+      });
+
+      it('is left out when its build failed after the list of indexes was read, so that no shard has it', async () => {
+        expect(await introspected([{ finished: ['_id_', 'ready'] }])).toEqual([
+          { name: 'ready', building: undefined },
+        ]);
+      });
+
+      it('names the permission the user lacks when the server refuses the statistics', async () => {
+        const cause = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized on shop' });
+
+        await expect(introspected(cause)).rejects.toMatchObject({
+          code: 'CONTRACT.INDEX_STATE_READ_FAILED',
+          message: 'Could not read whether MongoDB has finished creating the indexes',
+          why: 'The database user lacks the permission collStats on database shop. Prisma needs it to see whether MongoDB has finished an index, because MongoDB also lists the unfinished ones, and removes one again if a document violates it.',
+          fix: 'Give the database user a role with the permission collStats on database shop, such as the built-in read or readWrite, or add it to the custom role that the user has. Once the user has this permission, run the command again.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Give the database user a role with the permission collStats on database shop, such as the built-in read or readWrite, or add it to the custom role that the user has',
+            },
+            {
+              kind: 'user-choice',
+              label: 'Once the user has this permission, run the command again',
+            },
+          ],
+          meta: { database: 'shop', collection: 'users', permission: 'collStats' },
+          cause,
+        });
+      });
+
+      it.each([
+        new MongoServerError({ ok: 0, code: 26, errmsg: 'ns does not exist' }),
+        new TypeError('a bug'),
+        Object.assign(new Error('of something else'), { code: 13 }),
+      ])('passes on any other error of the statistics: %s', async (error) => {
+        await expect(introspected(error)).rejects.toBe(error);
+      });
+    });
+
+    it('reads the statistics of each shard from its primary as they are now, a missing field as empty', async () => {
+      const aggregate = vi.fn((_pipeline: unknown, _options: unknown) => ({
+        toArray: async () => [{ indexBuilds: [], indexSizes: { email_1: 4096 } }],
+      }));
+      await introspectSchema({
+        listCollections: () => ({ toArray: async () => [{ name: 'users' }] }),
+        collection: () => ({
+          listIndexes: () => ({ toArray: async () => [{ name: 'email_1', key: { email: 1 } }] }),
+          aggregate,
+        }),
+      } as unknown as Db);
+
+      expect(aggregate.mock.calls).toEqual([
+        [
+          [
+            { $collStats: { storageStats: {} } },
+            {
+              $project: {
+                _id: 0,
+                indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
+                indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
+              },
+            },
+          ],
+          { readPreference: 'primary', readConcern: { level: 'local' } },
+        ],
+      ]);
+    });
+
+    it('reads no statistics of a collection that has only the index on _id', async () => {
+      const ir = await introspectSchema(
+        makeDb([
+          {
+            info: { name: 'logs' },
+            indexes: [{ name: '_id_', key: { _id: 1 } }],
+            shards: new Error('the statistics were read'),
+          },
+        ]),
+      );
+
+      expect(ir.collection('logs')?.indexes).toEqual([]);
+    });
+
+    it('treats a non-jsonSchema validator as no validator', async () => {
       const fakeDb = makeDb([
         {
           info: {
@@ -356,14 +480,7 @@ describe('introspectSchema', () => {
         },
       ]);
       const ir = await introspectSchema(fakeDb);
-      expect(ir.collection('audit')!.validator).toEqual(
-        new MongoSchemaValidator({
-          jsonSchema: {},
-          otherConditions: { $expr: { $gt: ['$amount', 0] } },
-          validationLevel: 'strict',
-          validationAction: 'error',
-        }),
-      );
+      expect(ir.collection('audit')!.validator).toBeUndefined();
     });
 
     it('falls back to validation defaults when level/action are absent', async () => {

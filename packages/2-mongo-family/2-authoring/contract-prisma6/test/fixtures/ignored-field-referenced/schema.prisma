@@ -26,3 +26,26 @@ model Comment {
   authorId String @db.ObjectId
   author   User   @relation(fields: [authorId], references: [legacyId])
 }
+
+model Account {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  code     String   @ignore
+  region   String
+  settings Setting?
+  entries  Entry[]
+
+  @@unique([code, region])
+}
+
+model Setting {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  accountId String  @unique @ignore @db.ObjectId
+  account   Account @relation(fields: [accountId], references: [id])
+}
+
+model Entry {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  code    String
+  region  String
+  account Account @relation(fields: [code, region], references: [code, region])
+}

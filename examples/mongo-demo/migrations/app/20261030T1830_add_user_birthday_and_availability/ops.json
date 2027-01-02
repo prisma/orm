@@ -116,64 +116,62 @@
             },
             {
               "kind": "field",
-              "field": "options.validator",
+              "field": "options.validator.$jsonSchema",
               "op": "$eq",
               "value": {
-                "$jsonSchema": {
-                  "additionalProperties": false,
-                  "bsonType": "object",
-                  "properties": {
-                    "_id": {
-                      "bsonType": "objectId"
-                    },
-                    "address": {
-                      "oneOf": [
-                        {
-                          "bsonType": "null"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "bsonType": "object",
-                          "properties": {
-                            "city": {
-                              "bsonType": "string"
-                            },
-                            "country": {
-                              "bsonType": "string"
-                            },
-                            "street": {
-                              "bsonType": "string"
-                            },
-                            "zip": {
-                              "bsonType": ["null", "string"]
-                            }
-                          },
-                          "required": ["city", "country", "street"]
-                        }
-                      ]
-                    },
-                    "availableFrom": {
-                      "bsonType": ["null", "string"]
-                    },
-                    "bio": {
-                      "bsonType": ["null", "string"]
-                    },
-                    "birthday": {
-                      "bsonType": ["null", "date"]
-                    },
-                    "email": {
-                      "bsonType": "string"
-                    },
-                    "name": {
-                      "bsonType": "string"
-                    },
-                    "role": {
-                      "bsonType": "string",
-                      "enum": ["admin", "author", "reader"]
-                    }
+                "additionalProperties": false,
+                "bsonType": "object",
+                "properties": {
+                  "_id": {
+                    "bsonType": "objectId"
                   },
-                  "required": ["_id", "email", "name", "role"]
-                }
+                  "address": {
+                    "oneOf": [
+                      {
+                        "bsonType": "null"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "city": {
+                            "bsonType": "string"
+                          },
+                          "country": {
+                            "bsonType": "string"
+                          },
+                          "street": {
+                            "bsonType": "string"
+                          },
+                          "zip": {
+                            "bsonType": ["null", "string"]
+                          }
+                        },
+                        "required": ["city", "country", "street"]
+                      }
+                    ]
+                  },
+                  "availableFrom": {
+                    "bsonType": ["null", "string"]
+                  },
+                  "bio": {
+                    "bsonType": ["null", "string"]
+                  },
+                  "birthday": {
+                    "bsonType": ["null", "date"]
+                  },
+                  "email": {
+                    "bsonType": "string"
+                  },
+                  "name": {
+                    "bsonType": "string"
+                  },
+                  "role": {
+                    "bsonType": "string",
+                    "enum": ["admin", "author", "reader"]
+                  }
+                },
+                "required": ["_id", "email", "name", "role"]
               }
             }
           ]

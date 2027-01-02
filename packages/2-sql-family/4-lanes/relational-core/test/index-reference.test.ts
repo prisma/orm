@@ -56,6 +56,15 @@ describe('createIndexReferences', () => {
     );
   });
 
+  it('shares the getter of a refused name between queries, so V8 frees each query with its call', () => {
+    const [first, second] = ['p', 'q'].map(
+      (alias) => Object.getOwnPropertyDescriptor(referencesFor(alias), 'post_title')?.get,
+    );
+
+    expect(first).toBeTypeOf('function');
+    expect(second).toBe(first);
+  });
+
   it('gives an expression index no columns', () => {
     expect(referencesFor('posts')['post_title_lower']?.columns).toEqual({});
   });

@@ -4,7 +4,6 @@ import {
   MongoFieldFilter,
   MongoNotExpr,
 } from '@internal/mongo-query-ast/control';
-import { DBRef } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { IndexFilterEvaluator } from '../src/core/migrations/index-filter-evaluator';
 
@@ -70,17 +69,5 @@ describe('IndexFilterEvaluator', () => {
       new IndexFilterEvaluator({}, true).evaluate(locale),
       new IndexFilterEvaluator({ collation: en }, true).evaluate(locale),
     ]).toEqual([true, false, true]);
-  });
-
-  it.each([
-    ['with $db', { $ref: 'files', $id: 1, $db: 'fs' }],
-    ['with a dot', { $ref: 'fs.files', $id: 1 }],
-  ])('takes both forms of a reference the driver splits as equal, given %s', (_, owner) => {
-    const index = { partialFilterExpression: { owner: new DBRef('files', 1 as never, 'fs') } };
-    const same = MongoFieldFilter.eq('partialFilterExpression', { owner });
-
-    expect([true, false].map((own) => new IndexFilterEvaluator(index, own).evaluate(same))).toEqual(
-      [true, true],
-    );
   });
 });

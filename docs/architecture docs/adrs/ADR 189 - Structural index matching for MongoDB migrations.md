@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Structural index matching for MongoDB migrations"
+description: "The planner for MongoDB pairs an index of the old state with one of the new by keys and options, such as `unique`, TTL, partial filter and collation, and not by name. The order of the keys counts, the order of fields inside an option doesn't. That a different name changes nothing no longer holds: the planner then drops the index and creates it again (ADR 317)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 189 — Structural index matching for MongoDB migrations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -65,7 +74,7 @@ The planner builds a `Map<string, MongoSchemaIndex>` for both origin and destina
 
 - Key in destination but not in origin → `createIndex`
 - Key in origin but not in destination → `dropIndex`
-- Key in both → no-op
+- Key in both → no-op, unless the index in the database [isn't finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished); then → `createIndex`
 
 This gives O(1) per-index comparison and deterministic results.
 

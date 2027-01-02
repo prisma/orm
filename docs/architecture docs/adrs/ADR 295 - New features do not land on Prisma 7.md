@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "New features do not land on Prisma 7"
+description: "The maintainers build no new features for Prisma 7. Until 18 months after release 8.0, it gets fixes for bugs and security issues, and work on the tooling that builds, tests and releases it. A feature from the community may be accepted if it fits Prisma 7's design and meets the quality standards, and a maintainer decides. Propose other features for Prisma 8, on `main`."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 295 — New features do not land on Prisma 7
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted; amended 2026-10-23 and 2026-11-20
 **Date:** 2026-10-22

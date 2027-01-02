@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension function & operator registry"
+description: "Extensions contribute database functions and operators to a registry, with their types and the SQL that they produce, so the core contains none of them. Queries call them by a bare name, on a field or as `fns.<name>`. A function exists only if its pack is loaded. Two packs can use one name for different codecs, but not for the same one, and never the name of a built-in function (ADR 342)."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 113 — Extension function & operator registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 > **Note (2026-12-01).** [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) keys query operations by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names: a field calls the operation for its own codec, and `fns.<name>` the one for the codec of its first argument. A clash between two packages on one codec, and an operation named like a built-in function or field method, are refused when the client starts and when a command loads the configuration. Both are built.
 
@@ -14,7 +25,7 @@ Target extensions like PostGIS and pgvector introduce functions (e.g., `ST_DWith
 ## Problem
 
 - Hardcoding functions/operators in core breaks modularity and pace of innovation
-- Free-form string calls ruin type safety, determinism, and preflight checks
+- Free-form string calls ruin type safety, determinism, and checks in CI
 - Dialects differ in naming, schema qualification, casting rules, and operator tokens
 - Agents and CI need a structured source of truth for what a function/operator does without running database introspection
 
@@ -36,7 +47,7 @@ Introduce an Extension Function & Operator Registry that packs can populate. The
 
 ### Non-goals
 
-- No runtime evaluation of functions in CI or preflight
+- No runtime evaluation of functions in CI
 - No global registry service or network resolution
 
 ## Scope
@@ -153,7 +164,9 @@ db.item
 - During build, the DSL validates that the requested symbol exists and arguments type-check
 - On execute, the adapter uses the renderer to produce SQL or raises `E_FN_RENDER_UNSUPPORTED`
 
-## Stable error codes extend ADR 027
+## Error codes
+
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_FN_UNKNOWN_SYMBOL**: no such symbol in loaded packs
 - **E_FN_NO_MATCHING_OVERLOAD**: arguments do not match any signature
@@ -169,7 +182,7 @@ db.item
 
 - Registry contents are pure data plus pure rendering functions
 - No network, no filesystem access, no introspection at runtime
-- CI and hosted preflight rely on registry metadata and annotations rather than DB introspection
+- CI and hosted services rely on registry metadata and annotations rather than DB introspection
 
 ## Performance
 

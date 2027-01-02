@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Why Prisma 8 only supports externally-managed native Postgres enums"
+description: "Why PostgreSQL's native enum types are hard to change: a new value can't be used in the same transaction, and removing or reordering one rewrites the table. The page explains why Prisma 8 stores an `enum` with a `CHECK` constraint instead, and what it still does for native enums. The decision is ADR 286."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # Why Prisma 8 only supports externally-managed native Postgres enums
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 Postgres lets you define an enum as its own database type (`CREATE TYPE mood AS ENUM ('sad', 'happy')`). It looks tidy, but the type is a standalone object, separate from the tables that use it, and that makes it surprisingly painful to change later. Here's why.
 

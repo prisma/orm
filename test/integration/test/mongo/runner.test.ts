@@ -499,7 +499,6 @@ describe('mongoTargetDescriptor.execute (across spaces)', {
           plan: {
             targetId: 'mongo',
             spaceId: EXT_SPACE,
-            origin: { storageHash: extContract.storage.storageHash },
             destination: { storageHash: extContract.storage.storageHash },
             operations: extOps,
           },

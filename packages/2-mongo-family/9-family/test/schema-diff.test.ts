@@ -126,6 +126,30 @@ describe('diffMongoSchemas', () => {
       ]);
     });
 
+    it('fails on an unfinished index, and says so', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const unfinished = new MongoSchemaIndex({ name: 'email_1', keys, building: true });
+      const live = ir({ users: coll('users', { indexes: [unfinished] }) });
+      const wanted = idx(keys);
+      const result = diffMongoSchemasManaged(
+        live,
+        ir({ users: coll('users', { indexes: [wanted] }) }),
+        false,
+      );
+
+      expect(result.failures).toEqual([
+        {
+          path: ['users', 'index:email_1'],
+          expected: wanted,
+          actual: unfinished,
+          explanation: {
+            text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.',
+            cause: 'in-progress',
+          },
+        },
+      ]);
+    });
+
     it('warns on extra index in non-strict mode', () => {
       const live = ir({
         users: coll('users', { indexes: [idx([{ field: 'email', direction: 1 }])] }),
@@ -199,81 +223,6 @@ describe('diffMongoSchemas', () => {
       const result = diffMongoSchemasManaged(live, expected, false);
 
       expect(result.failures).toEqual([expect.objectContaining({ path: ['users', 'validator'] })]);
-    });
-
-    it.each([
-      ['fails on', true],
-      ['warns about', false],
-    ])('%s a condition beside the $jsonSchema (strict: %s)', (_verb, strict) => {
-      const withCondition = new MongoSchemaValidator({
-        jsonSchema: schema1,
-        otherConditions: { $nor: [{ name: 'root' }], $expr: { $ne: ['$name', ''] } },
-        validationLevel: 'strict',
-        validationAction: 'error',
-      });
-      const live = ir({ users: coll('users', { validator: withCondition }) });
-      const expected = ir({ users: coll('users', { validator: validator(schema1) }) });
-
-      expect(diffMongoSchemasManaged(live, expected, strict)).toEqual({
-        failures: [],
-        warnings: [],
-        [strict ? 'failures' : 'warnings']: [
-          {
-            path: ['users', 'validator:$nor'],
-            actual: withCondition,
-            explanation: {
-              cause: 'differs',
-              text: expect.stringContaining('Somebody added the condition $nor by hand'),
-            },
-          },
-          {
-            path: ['users', 'validator:$expr'],
-            actual: withCondition,
-            explanation: {
-              cause: 'differs',
-              text: expect.stringContaining('Somebody added the condition $expr by hand'),
-            },
-          },
-        ],
-      });
-    });
-
-    it.each([
-      ['managed', 'db update removes it'],
-      [
-        'tolerated',
-        "With controlPolicy: 'external', db verify --strict accepts it, but Prisma then plans neither the collection nor its indexes for a new database, so you create by hand what the earlier migrations do not",
-      ],
-      ['observed', 'the control policy of the collection is observed'],
-    ] as const)(
-      'explains a validator the contract does not have on a %s collection',
-      (policy, text) => {
-        const live = ir({ users: coll('users', { validator: validator(schema1) }) });
-        const { failures, warnings } = diffMongoSchemas(
-          live,
-          ir({ users: coll('users') }),
-          true,
-          () => policy,
-        );
-        const [issue] = [...failures, ...warnings];
-        expect(issue?.explanation?.text).toContain(text);
-        expect(issue?.explanation?.text.includes('db update removes')).toBe(policy === 'managed');
-      },
-    );
-
-    it('fails on a validator without a $jsonSchema when the contract has one', () => {
-      const withoutSchema = new MongoSchemaValidator({
-        jsonSchema: {},
-        otherConditions: { $expr: { $ne: ['$name', ''] } },
-        validationLevel: 'strict',
-        validationAction: 'error',
-      });
-      const live = ir({ users: coll('users', { validator: withoutSchema }) });
-      const expected = ir({ users: coll('users', { validator: validator(schema1) }) });
-      const result = diffMongoSchemasManaged(live, expected, false);
-
-      expect(result.failures.map(({ path }) => path)).toEqual([['users', 'validator']]);
-      expect(result.warnings.map(({ path }) => path)).toEqual([['users', 'validator:$expr']]);
     });
 
     it('fails when validationLevel differs', () => {

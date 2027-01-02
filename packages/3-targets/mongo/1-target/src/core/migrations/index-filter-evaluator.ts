@@ -8,13 +8,13 @@ import type {
   MongoNotExpr,
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
-import { ListingFilterEvaluator } from './filter-evaluator';
+import { FilterEvaluator } from './filter-evaluator';
 
 /**
  * Evaluates a migration check's filter against an index as `listIndexes` reports it. MongoDB gives an index created without a collation its collection's default one and reports that, and reports none for the `simple` collation. So the index has a collation of its own only when it does not inherit the collection's, and one reported without a collation compares as `simple`. ADR 188 has the table of cases.
  */
 export class IndexFilterEvaluator implements MongoFilterVisitor<boolean> {
-  private readonly evaluator = new ListingFilterEvaluator();
+  private readonly evaluator = new FilterEvaluator();
   private readonly withCollation: Record<string, unknown>;
 
   constructor(

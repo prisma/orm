@@ -1,4 +1,5 @@
-import { bsonScalarKey, documentEntries } from '@internal/mongo-value';
+import { documentEntries } from '@internal/mongo-value';
+import { bsonScalarKey } from '@internal/mongo-value/bson-scalar-key';
 
 /**
  * Key-order-sensitive structural comparison, which compares BSON scalars by value and numbers by their numeric value. For key-order-independent
@@ -13,8 +14,8 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   if (aKey !== undefined || bKey !== undefined) return aKey === bKey;
   if (typeof a !== typeof b) return false;
 
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b)) return false;
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
       if (!deepEqual(a[i], b[i])) return false;

@@ -10,4 +10,7 @@ model Post {
 
   @@index([body(length: 20)])
   @@index([title], type: Hash)
+  @@unique([body(ops: raw("x"))])
+  @@index([body], ops: raw("x"))
+  @@unique([title, body], type: BTree)
 }

@@ -1,0 +1,32 @@
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 7,
+    "message": "Field \"JsonKey.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Field \"JsonDefaultKey.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Field \"JsonDefaultKey.id\": @default(\"{}\") is not supported. MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every Prisma 6 create call must then pass \"id\". Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 15,
+    "message": "Field \"IgnoredJson.id\" is the model's @id, but its type can hold a value MongoDB refuses as \"_id\", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them (its client fails on an id with a composite type): this model cannot use this contract source until they are rewritten, along with every field that refers to them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "file": "schema.prisma",
+    "line": 15,
+    "message": "Field \"IgnoredJson.id\" is the model's @id, but it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId \"_id\". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass \"id\", unless it has a default. If the id has another problem, fix that too."
+  }
+]

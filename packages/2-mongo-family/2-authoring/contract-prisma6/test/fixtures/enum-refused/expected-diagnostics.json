@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL_ENUM_DUPLICATE_MEMBER_VALUE",
+    "file": "schema.prisma",
+    "line": 8,
+    "message": "Enum \"Role\": members \"ADMIN\" and \"OWNER\" are both stored as \"a\", and Prisma 8 needs a different stored value for each member. Remove one of them, and use the other in the Prisma 6 code. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_ENUM_CANNOT_INFER_TYPE",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Enum \"Empty\" has no members. Prisma 6 refuses this too. Add a member, or remove the enum and the fields that use it."
+  }
+]

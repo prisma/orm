@@ -28,7 +28,7 @@ With the same operator twice, the old code did only the last operation, with no 
 
 - **Numbers.** Return one operation with the combined value: `[u.count.inc(1), u.count.inc(2)]` becomes `[u.count.inc(3)]`.
 - **`set` twice.** Keep the last one, which is what was stored.
-- **Two different changes, such as `push` and `pull`.** Send two updates, one after the other, but not after an `upsert`: see below. They are separate writes, so another client can read or change the document between them. If you know the whole new list, one `set` does it in one write, but it overwrites what another client added since you read the list.
+- **Two different changes, such as `push` and `pull`.** Send two updates, one after the other, but not after an `upsert`, because the second one would also change a document that the `upsert` has just inserted: see below. They are separate writes, so another client can read or change the document between them. If you know the whole new list, one `set` does it in one write, but it overwrites what another client added since you read the list.
 - **Several items added to a list.** Use the query builder, whose `push` and `addToSet` take `{ $each: [...] }` and add them in one write, as below. Keep `addToSet` where the old code used it.
 
 ```ts
@@ -51,7 +51,7 @@ await runtime.execute(
 );
 ```
 
-In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
+In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. When it inserts, it now stores what `create` says and nothing of the operation. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```ts
 // ORM, refused: db.orm.users.where({ id }).upsert({
@@ -68,7 +68,7 @@ const [existing] = await runtime.query(
 if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new'] });
 ```
 
-With these two steps, a new document holds what `create` says for the field. The `upsert` left that value out when it inserted, and stored the result of the update instead.
+With these two steps, a new document holds what `create` says for the field, as with every `upsert` after this upgrade. Before it, an `upsert` that inserted left that value out and stored the result of the update instead.
 
 `_id` is always unique. When the filter is on another field without a unique index, two callers at once can each create a document. With a unique key, the second `create` fails with the driver's `MongoServerError`, `code` 11000; run both steps again to make the update. Two operations that cannot share one update, such as `inc` and `mul`, need a second update: send it only when there was a document.
 

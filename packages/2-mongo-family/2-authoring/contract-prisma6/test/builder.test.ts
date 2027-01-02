@@ -145,7 +145,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection. Remove one of them.',
+          '@@unique([email]) on model "User" and @unique(sort: Asc) on field "User.email" are the same index, with the same keys and options, in collection "User". MongoDB cannot hold two identical indexes in one collection. Prisma 6\'s `db push` fails on them too. Remove one of them.',
         line: 10,
       },
     ]);
@@ -156,7 +156,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
         message:
-          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection. Remove one of them.',
+          '@@index([email]) on model "Admin" and @@index([email]) on model "User" are the same index, with the same keys and options, in collection "people". MongoDB cannot hold two identical indexes in one collection. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 18,
       },
     ]);
@@ -167,7 +167,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
         message:
-          'Model "Admin" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. Merge the fields into one @@fulltext.',
+          'Model "Admin" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 18,
       },
     ]);
@@ -187,9 +187,31 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
         message:
-          'Field "Admin.touchedAt" generates its value differently from "User.touchedAt", which is stored in the same field "touchedAt" of collection "people". Give both fields the same @default(now()) or @updatedAt.',
+          'Field "Admin.touchedAt" generates its value differently from "User.touchedAt", which is stored in the same field "touchedAt" of collection "people". Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         line: 15,
       },
+    ]);
+  });
+
+  it('refuses two generated fields of one model stored under one name, once', async () => {
+    expect(await diagnosticsOf('generated-conflict-one-model')).toEqual([
+      {
+        code: 'PSL_DUPLICATE_STORED_NAME',
+        message:
+          'Fields "User.created" and "User.updated" are both stored as "time". Prisma 6 refuses this too. Give each field its own stored name with @map.',
+        line: 9,
+      },
+    ]);
+  });
+
+  it('does not call an enum empty when the parser refused its members', async () => {
+    const lines = (await diagnosticsOf('enum-members-not-read')).map(({ code, line }) => ({
+      code,
+      line,
+    }));
+    expect(lines).toEqual([
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 12 },
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 13 },
     ]);
   });
 
@@ -198,8 +220,8 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
         message:
-          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name.',
-        line: undefined,
+          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name. Rename the collection in the database, with db.getCollection("__proto__").renameCollection("<new name>"), and write the new name in @@map. Stop the Prisma 6 app while you do both.',
+        line: 9,
       },
     ]);
   });
@@ -214,12 +236,15 @@ describe('the Prisma 6 reader on the contract builder', () => {
       7,
     ],
     ['a relation', 'relation-named-proto', 'A relation of model "User"', 'relation', 9],
+    ['a model', 'model-named-proto', 'A model', 'model', 6],
+    ['a composite type', 'composite-type-named-proto', 'A composite type', 'composite type', 11],
+    ['an enum', 'enum-named-proto', 'An enum', 'enum', 11],
     ['a back relation', 'back-relation-named-proto', 'A relation of model "User"', 'relation', 8],
   ])('refuses %s named __proto__, at its declaration', async (_, caseName, subject, kind, line) => {
     expect(await diagnosticsOf(caseName)).toEqual([
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a ${kind} of that name.`,
+        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${kind === 'enum' ? 'an' : 'a'} ${kind} of that name. Prisma 6 refuses this name too. Rename it.`,
         line,
       },
     ]);

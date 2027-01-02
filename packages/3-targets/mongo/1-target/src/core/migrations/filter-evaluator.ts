@@ -15,8 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { blindCast } from '@internal/utils/casts';
-import { mongoTargetError } from '../mongo-target-errors';
+import { type Advice, correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,34 +48,13 @@ function refuseAmbiguousReference(value: unknown): void {
   );
 }
 
-/** Refuses such a reference anywhere in a value that equals the document or the array a check compares it with under one reading. */
+/** Refuses such a reference anywhere in a value that a check compares with a document or an array. */
 function refuseAmbiguousReferences(value: unknown): void {
   refuseAmbiguousReference(value);
   if (Array.isArray(value)) for (const entry of value) refuseAmbiguousReferences(entry);
   else if (isPlainDocument(value) || isReference(value)) {
     for (const [, entry] of documentEntries(value)) refuseAmbiguousReferences(entry);
   }
-}
-
-/** A value with each reference in the one form the driver reads its two readings as, so that values which differ in this form differ whichever reading was stored. */
-export function asDriverReads(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(asDriverReads);
-  if (!isPlainDocument(value) && !isReference(value)) return value;
-  const document = Object.fromEntries(
-    documentEntries(value).map(([name, entry]) => [name, asDriverReads(entry)]),
-  );
-  const { $ref, $id, $db, ...rest } = document;
-  const isReadAsReference =
-    typeof $ref === 'string' &&
-    $id !== undefined &&
-    $id !== null &&
-    ($db === undefined || typeof $db === 'string') &&
-    !Object.keys(rest).some((name) => name.startsWith('$'));
-  if (!isReadAsReference) return document;
-  const [db, collection, ...more] = $ref.split('.');
-  return collection === undefined || more.length > 0
-    ? { $ref, $id, $db, ...rest }
-    : { $ref: collection, $id, $db: db, ...rest };
 }
 
 function isPlainDocument(value: unknown): value is object {
@@ -128,12 +106,21 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
-const LET_MONGODB_COMPARE =
-  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
+const changeCheck = (change: string): Advice =>
+  correctOrGoAround('MIGRATION.OPERATION_UNSUPPORTED', change);
+
+const LET_MONGODB_COMPARE = changeCheck(
+  "put the condition in the $match of the check's query, where MongoDB evaluates it",
+);
+
+/** For a check on the list of indexes or collections, which has no query to put a condition in. */
+export const COMPARE_LISTED = changeCheck(
+  'write the condition with $exists, $eq, $ne or $in, or with $gt, $gte, $lt or $lte and a number, a string, a boolean, a date, an ObjectId, a timestamp or binary data, which a check on a list of indexes or collections can compare',
+);
 
 function unsupported(message: string, operator: string) {
   return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {
-    fix: LET_MONGODB_COMPARE,
+    ...LET_MONGODB_COMPARE,
     meta: { operator },
   });
 }
@@ -178,12 +165,9 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
   const actual = found === MISSING ? null : found;
   const compared: readonly unknown[] =
     op === '$in' && Array.isArray(expected) ? expected : [expected];
-  const mayBeEqual = compared.some(
-    (value) =>
-      (Array.isArray(value) || isPlainDocument(value)) &&
-      deepEqual(asDriverReads(actual), asDriverReads(value)),
-  );
-  if (mayBeEqual) refuseAmbiguousReferences(actual);
+  if (compared.some((value) => Array.isArray(value) || isPlainDocument(value))) {
+    refuseAmbiguousReferences(actual);
+  }
   if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
   if (actual === undefined && compared.includes(null)) {
     throw unsupported(
@@ -211,19 +195,6 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
   }
 }
 
-function evaluateField(
-  expr: MongoFieldFilter,
-  doc: Record<string, unknown>,
-  compare: typeof evaluateFieldOp,
-): boolean {
-  assertComparable(expr);
-  const { values, throughArray } = valuesAt(doc, expr.field);
-  if (!throughArray) return compare(expr.op, values[0], expr.value);
-  return expr.op === '$ne'
-    ? values.every((value) => compare(expr.op, value, expr.value))
-    : values.some((value) => compare(expr.op, value, expr.value));
-}
-
 /**
  * Evaluates a migration check's filter against one document the check's source returned, such as a collection's listing. It follows MongoDB's query rules, except where this says otherwise.
  *
@@ -233,7 +204,7 @@ function evaluateField(
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
- * - The collection and the database of a reference are refused when the driver reads two different documents alike and the result depends on which one is stored; see `refuseAmbiguousReference`.
+ * - The collection and the database of a reference are refused when the driver reads two different documents alike; see `refuseAmbiguousReference`.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};
@@ -244,7 +215,12 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
-    return evaluateField(expr, this.doc, evaluateFieldOp);
+    assertComparable(expr);
+    const { values, throughArray } = valuesAt(this.doc, expr.field);
+    if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
+    return expr.op === '$ne'
+      ? values.every((value) => evaluateFieldOp(expr.op, value, expr.value))
+      : values.some((value) => evaluateFieldOp(expr.op, value, expr.value));
   }
 
   and(expr: MongoAndExpr): boolean {
@@ -265,32 +241,9 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   expr(_expr: MongoExprFilter): boolean {
-    throw mongoTargetError(
-      'MIGRATION.OPERATION_UNSUPPORTED',
+    throw unsupported(
       'Aggregation expression filters are not supported in migration checks',
-      { fix: LET_MONGODB_COMPARE, meta: { operator: '$expr' } },
-    );
-  }
-}
-
-/**
- * Evaluates a check of what the database lists, such as a collection's options. It takes two references the driver reads alike as equal where it compares a whole value, instead of refusing: otherwise an operation that sets a validator with such a reference could never tell that it ran.
- */
-export class ListingFilterEvaluator extends FilterEvaluator {
-  private listed: Record<string, unknown> = {};
-
-  override evaluate(filter: MongoFilterExpr, info: Record<string, unknown>): boolean {
-    this.listed = info;
-    return super.evaluate(filter, info);
-  }
-
-  override field(expr: MongoFieldFilter): boolean {
-    return evaluateField(expr, this.listed, (op, found, expected) =>
-      evaluateFieldOp(
-        op,
-        asDriverReads(found),
-        blindCast<MongoValue, 'only the form of its references changes'>(asDriverReads(expected)),
-      ),
+      '$expr',
     );
   }
 }

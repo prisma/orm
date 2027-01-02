@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "`init` gets everything about a database from its facade"
+description: "`prisma orm init` installs the package for the chosen database first, and gets from its `init` entry point all that differs by database: starter contract, `db.ts`, drivers and more. The command line holds no templates. Any package can be named, but one outside our short list needs the keyword `prisma-orm-extension`. Our packages are installed at versions that fit the running one."
+x-belongs-to: "/design/subjects/command-line.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 325 — `init` gets everything about a database from its facade
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Command line](../../design/subjects/command-line.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18

@@ -1,0 +1,9 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id    String @id @default(auto()) @map("_id") @ignore @db.ObjectId
+  token String @unique
+}

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Codec typing separation: emit-time type map, lane compile-time, runtime registry"
+description: "The types of query results come from the types in `contract.d.ts`, or from those of the TypeScript builder, and never from what is registered at runtime. So an editor and CI see the same types without running anything. `contract.json` contains no code, only the IDs of codecs. The order in which the runtime looks for a codec, described here, no longer holds."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 131 — Codec typing separation: emit-time type map, lane compile-time, runtime registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Status
 Accepted

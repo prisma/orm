@@ -2,7 +2,6 @@ import type { CoreSchemaView } from '@internal/framework-components/control';
 import { SchemaTreeNode } from '@internal/framework-components/control';
 import { validatorRootShapesOf } from '@internal/mongo-contract';
 import type { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
-import { mongoshText } from '@internal/mongo-value/extended-json';
 import { ifDefined } from '@internal/utils/defined';
 
 export function mongoSchemaToView(schema: MongoSchemaIR): CoreSchemaView {
@@ -36,6 +35,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
     if (index.sparse) options.push('sparse');
     if (index.expireAfterSeconds != null) options.push(`ttl: ${index.expireAfterSeconds}s`);
     if (index.partialFilterExpression) options.push('partial');
+    if (index.building) options.push('not finished');
 
     children.push(
       new SchemaTreeNode({
@@ -54,6 +54,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
           name: index.name,
           keys: index.keys,
           unique: index.unique,
+          ...ifDefined('building', index.building || undefined),
           ...ifDefined('sparse', index.sparse || undefined),
           ...ifDefined('expireAfterSeconds', index.expireAfterSeconds ?? undefined),
           ...ifDefined('partialFilterExpression', index.partialFilterExpression ?? undefined),
@@ -63,7 +64,6 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
   }
 
   if (collection.validator) {
-    const { otherConditions } = collection.validator;
     const validatorChildren: SchemaTreeNode[] = [];
     const roots = validatorRootShapesOf(collection.validator.jsonSchema);
     const fields = new Map<string, Set<string>>();
@@ -94,20 +94,6 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
       );
     }
 
-    for (const [condition, value] of Object.entries(otherConditions ?? {})) {
-      validatorChildren.push(
-        new SchemaTreeNode({
-          kind: 'field',
-          id: `condition-${name}-${condition}`,
-          labelParts: [
-            { text: 'condition', role: 'keyword' },
-            { text: ' ' },
-            { text: mongoshText({ [condition]: value }), role: 'detail' },
-          ],
-        }),
-      );
-    }
-
     children.push(
       new SchemaTreeNode({
         kind: 'field',
@@ -124,10 +110,6 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
           validationLevel: collection.validator.validationLevel,
           validationAction: collection.validator.validationAction,
           jsonSchema: collection.validator.jsonSchema,
-          ...ifDefined(
-            'otherConditions',
-            otherConditions === undefined ? undefined : mongoshText(otherConditions),
-          ),
         },
         ...ifDefined('children', validatorChildren.length > 0 ? validatorChildren : undefined),
       }),

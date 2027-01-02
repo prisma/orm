@@ -1,5 +1,7 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
+  MigrationToRecord,
+  PlanMigration,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -16,8 +18,10 @@ import {
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
+  planMigrationsOf,
   prismaTablesMissingFailure,
   type RequiredColumn,
+  recordMigration,
   removalsOfMigration,
   requiredColumnOf,
   requiredColumnsOfMigration,
@@ -248,68 +252,85 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     );
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const skipOperations = signatureAtDestination && options.plan.origin != null && !isSelfEdge;
-    let applyValue: ApplyPlanSuccessValue;
-
-    if (skipOperations) {
-      applyValue = { operationsExecuted: 0, executedOperations: [] };
-    } else {
-      const applyResult = await this.applyPlan(driver, options, planOps);
-      if (!applyResult.ok) return applyResult;
-      applyValue = applyResult.value;
-    }
-
-    // Verify the schema on app-space only: extension spaces don't own
-    // user-facing tables, so verifying the destination contract against the
-    // database would flag every app-space table as "extra". Delegates to the
-    // family `verifySchema` — the same comparison the CLI verify runs.
-    if (space === APP_SPACE_ID) {
-      const schemaNode = await this.family.introspect({
-        driver,
-        contract: options.destinationContract,
-      });
-      const schemaVerifyResult = this.family.verifySchema({
-        contract: options.destinationContract,
-        schema: schemaNode,
-        strict: options.strictVerification ?? true,
-        frameworkComponents: options.frameworkComponents,
-      });
-      if (!schemaVerifyResult.ok) {
-        return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
-          why: schemaCheckWhy(schemaVerifyResult.schema.issues),
-          meta: { schemaIssues: schemaVerifyResult.schema.issues },
-        });
-      }
-    }
 
     const incomingInvariants = options.plan.providedInvariants ?? [];
     const existingInvariants = new Set(existingSignature?.invariants ?? []);
-    const incomingIsSubsetOfExisting = incomingInvariants.every((id) => existingInvariants.has(id));
-    const isSelfEdgeNoOp =
-      isSelfEdge && applyValue.operationsExecuted === 0 && incomingIsSubsetOfExisting;
+    const signatureHoldsPlan =
+      incomingInvariants.every((id) => existingInvariants.has(id)) &&
+      (isSelfEdge || (signatureAtDestination && options.databasePolicies !== undefined));
 
-    const onlyPolicies =
-      applyValue.operationsExecuted === 0 && signatureAtDestination && incomingIsSubsetOfExisting
-        ? options.databasePolicies
-        : undefined;
-    if (onlyPolicies !== undefined) {
-      await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
-    } else if (!isSelfEdgeNoOp) {
-      const signatureResult = await this.upsertSignature(driver, options, existingSignature, space);
-      if (!signatureResult.ok) return signatureResult;
+    const migrations = planMigrationsOf(planOps.length, options.migrationEdges);
+    let signature: Pick<ContractSignatureRecord, 'storageHash'> | null = existingSignature;
+    let operationsExecuted = 0;
+    // Migrations that found nothing to do in a run whose signature already holds what the plan leads to: they are recorded only once an operation has run.
+    let unrecorded: Pick<
+      MigrationToRecord<PostgresPlanTargetDetails>,
+      'migration' | 'executedOperations'
+    >[] = [];
+    for (const migration of migrations) {
+      const applied: Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure> = skipOperations
+        ? ok({ operationsExecuted: 0, executedOperations: [] })
+        : await this.applyMigration(driver, options, planOps, migration);
+      if (!applied.ok) return applied;
+      operationsExecuted += applied.value.operationsExecuted;
+
+      if (migration.last) {
+        const verified = await this.verifySpaceSchema(options, space);
+        if (!verified.ok) return verified;
+      }
+
+      unrecorded.push({ migration, executedOperations: applied.value.executedOperations });
+      if (operationsExecuted === 0 && signatureHoldsPlan) continue;
+      for (const done of unrecorded) {
+        const recorded = await recordMigration({
+          family: this.family,
+          options,
+          operations: planOps,
+          signature,
+          ...done,
+        });
+        if (!recorded.ok) return recorded;
+        signature = recorded.value;
+      }
+      unrecorded = [];
     }
-    if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
-      await this.recordLedgerEntries(
-        driver,
-        options,
-        applyValue.executedOperations,
-        planOps.length,
-      );
+
+    if (unrecorded.length > 0) {
+      if (signatureAtDestination && options.databasePolicies !== undefined) {
+        await this.family.recordDatabasePolicies({ driver, policies: options.databasePolicies });
+      }
     }
 
     return runnerSuccess({
       operationsPlanned: planOps.length,
-      operationsExecuted: applyValue.operationsExecuted,
+      operationsExecuted,
     });
+  }
+
+  /** Compares the application's schema with the contract the run ends at. An extension space does not own the user's tables, so its contract would flag each of them as extra. */
+  private async verifySpaceSchema(
+    options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
+    space: string,
+  ): Promise<Result<void, SqlMigrationRunnerFailure>> {
+    if (space !== APP_SPACE_ID) return okVoid();
+    const { driver } = options;
+    const schemaNode = await this.family.introspect({
+      driver,
+      contract: options.destinationContract,
+    });
+    const schemaVerifyResult = this.family.verifySchema({
+      contract: options.destinationContract,
+      schema: schemaNode,
+      strict: options.strictVerification ?? true,
+      frameworkComponents: options.frameworkComponents,
+    });
+    if (!schemaVerifyResult.ok) {
+      return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
+        why: schemaCheckWhy(schemaVerifyResult.schema.issues),
+        meta: { schemaIssues: schemaVerifyResult.schema.issues },
+      });
+    }
+    return okVoid();
   }
 
   async execute(options: {
@@ -401,10 +422,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return ok({ perSpaceResults, removedSignatures });
   }
 
-  private async applyPlan(
+  /** Runs the operations of one migration of the plan. */
+  private async applyMigration(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
+    { start, end }: PlanMigration,
   ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false; // Default true
@@ -413,7 +436,8 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
-    for (const operation of ops) {
+    for (const [position, operation] of ops.slice(start, end).entries()) {
+      const operationIndex = start + position;
       options.callbacks?.onOperationStart?.(operation);
       try {
         // Idempotency probe: only run if both postchecks and idempotency checks are enabled
@@ -430,7 +454,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
         const position: PlanPosition = {
           contract: options.destinationContract,
-          operationIndex: ops.indexOf(operation),
+          operationIndex,
           operations: ops,
           edges: options.migrationEdges,
         };
@@ -1021,88 +1045,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       );
     }
     return okVoid();
-  }
-
-  private async upsertSignature(
-    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-    options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
-    existingSignature: ContractSignatureRecord | null,
-    space: string,
-  ): Promise<Result<void, SqlMigrationRunnerFailure>> {
-    const destination = {
-      storageHash: options.plan.destination.storageHash,
-      profileHash:
-        options.plan.destination.profileHash ??
-        options.destinationContract.profileHash ??
-        options.plan.destination.storageHash,
-      invariants: options.plan.providedInvariants ?? [],
-      ...ifDefined('databasePolicies', options.databasePolicies),
-    };
-    if (!existingSignature) {
-      await this.family.initSignature({ driver, space, destination });
-      return okVoid();
-    }
-    const updated = await this.family.updateSignature({
-      driver,
-      space,
-      expectedFrom: existingSignature.storageHash,
-      destination,
-    });
-    if (!updated) {
-      const found = await this.family.readSignature({ driver, space });
-      return runnerFailure(
-        'MIGRATION.CONCURRENT_CHANGE',
-        'The contract signature was modified by another process during migration execution.',
-        {
-          meta: {
-            reason: 'storageHash',
-            spaceId: space,
-            expectedStorageHash: existingSignature.storageHash,
-            foundStorageHash: found?.storageHash ?? null,
-            destinationStorageHash: options.plan.destination.storageHash,
-          },
-        },
-      );
-    }
-    return okVoid();
-  }
-
-  private async recordLedgerEntries(
-    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-    options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
-    executedOperations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
-    planOpsLength: number,
-  ): Promise<void> {
-    const plan = options.plan;
-    const space = plan.spaceId;
-    const edges = options.migrationEdges;
-    const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
-    if (totalEdgeOps !== planOpsLength) {
-      throw new InvariantError(
-        `Ledger write: plan.operations length (${planOpsLength}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
-      );
-    }
-    // The ledger records the operations as executed — idempotency-skipped ops
-    // are substituted with skip records (empty `execute`) by `applyPlan`, so the
-    // journal reflects what actually ran rather than the raw plan.
-    let offset = 0;
-    for (const edge of edges) {
-      const edgeOps = executedOperations.slice(offset, offset + edge.operationCount);
-      offset += edge.operationCount;
-      await this.family.writeLedgerEntry({
-        driver,
-        space,
-        entry: {
-          edgeId: `${edge.from}->${edge.to}`,
-          from: edge.from,
-          to: edge.to,
-          migrationName: edge.dirName,
-          migrationHash: edge.migrationHash,
-          operations: edgeOps,
-          destinationContractJson: edge.destinationContractJson,
-        },
-      });
-    }
   }
 
   private async acquireLock(

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "SPI types live at the lowest consuming layer"
+description: "An interface that the framework calls and each family or target implements is defined once, in the lowest layer that has the types it needs. Its place doesn't depend on who implements it. So `EmissionSpi`, which family emitters implement, stands in `@internal/framework-components/emission`, in the core layer, and `@internal/contract` depends on no framework package."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 185 — SPI types live at the lowest consuming layer
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 ## At a glance
 

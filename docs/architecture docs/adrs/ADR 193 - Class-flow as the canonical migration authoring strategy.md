@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Class-flow as the canonical migration authoring strategy"
+description: "Every migration, for every database, is written as a TypeScript class that extends `Migration` and returns its operations. The class is the plan, and the file can be run to write `ops.json` and `migration.json`. By ADR 196, a function can take the place of the class. Lists of descriptors are gone, because they couldn't express data changes."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 193 — Class-flow as the canonical migration authoring strategy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 
@@ -65,7 +74,7 @@ The `createIndex` operation is fully specified by the planner — no user interv
 prisma-next migrate
 ```
 
-The runner reads `ops.json` — never `migration.ts` — verifies the hash, and executes each operation's three-phase loop: precheck, execute, postcheck. Before the loop it runs the postchecks and skips an operation whose postchecks already hold ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)).
+The runner reads `ops.json` — never `migration.ts` — verifies the hash, and executes each operation's three-phase loop: precheck, execute, postcheck. Before the loop it runs the postchecks and skips an operation whose postchecks already hold ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)), on MongoDB [once its indexes are finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished).
 
 ## Decision
 

@@ -13,6 +13,7 @@ import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 const START = 'start';
 const DROPPED = 'dropped';
 const RENAMED = 'renamed';
+const INDEXED = 'indexed';
 
 const RENAME = renameCollection('memos', 'notes');
 const UNIQUE_CODE = createIndex('orders', [{ field: 'code', direction: 1 }], {
@@ -21,7 +22,7 @@ const UNIQUE_CODE = createIndex('orders', [{ field: 'code', direction: 1 }], {
 });
 
 const destinationContract = contract(
-  RENAMED,
+  INDEXED,
   {},
   {
     notes: new MongoCollection({}),
@@ -31,7 +32,7 @@ const destinationContract = contract(
   },
 );
 
-describe('two pending migrations, the first dropping a collection and the second renaming another to its name', {
+describe('pending migrations, the first dropping a collection and the second renaming another to its name', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
   const dbName = 'recorded_collection_names';
@@ -62,10 +63,14 @@ describe('two pending migrations, the first dropping a collection and the second
   });
 
   /** Runs what is pending after the contract the database is recorded at, as `db migrate` does. */
-  async function migrate(second: readonly AnyMongoMigrationOperation[]): Promise<string> {
+  async function migrate(
+    second: readonly AnyMongoMigrationOperation[],
+    third: readonly AnyMongoMigrationOperation[],
+  ): Promise<string> {
     const migrations = [
       { dirName: '001_drop', from: START, to: DROPPED, operations: [dropCollection('notes')] },
       { dirName: '002_rename', from: DROPPED, to: RENAMED, operations: second },
+      { dirName: '003_index', from: RENAMED, to: INDEXED, operations: third },
     ];
     const recorded = (await adapter.readSignature(driver, APP_SPACE_ID))?.storageHash;
     const pending = migrations.slice(migrations.findIndex(({ from }) => from === recorded));
@@ -74,7 +79,7 @@ describe('two pending migrations, the first dropping a collection and the second
         plan: {
           targetId: 'mongo',
           origin: { storageHash: pending[0]?.from ?? '' },
-          destination: { storageHash: RENAMED },
+          destination: { storageHash: INDEXED },
           operations: JSON.parse(serializeMongoOps(pending.flatMap((m) => m.operations))),
         },
         migrationEdges: pending.map(({ dirName, from, to, operations }) => ({
@@ -110,19 +115,27 @@ describe('two pending migrations, the first dropping a collection and the second
 
   it.each([
     {
-      stops: 'after the rename',
-      second: [RENAME, UNIQUE_CODE],
+      stops: 'the third stops, once the second has renamed',
+      second: [RENAME],
+      third: [UNIQUE_CODE],
       stopped: { notes: ['memo 1', 'memo 2'], memos: [] },
     },
     {
-      stops: 'before the rename',
+      stops: 'the second stops after its rename',
+      second: [RENAME, UNIQUE_CODE],
+      third: [],
+      stopped: { notes: ['memo 1', 'memo 2'], memos: [] },
+    },
+    {
+      stops: 'the second stops before its rename',
       second: [UNIQUE_CODE, RENAME],
+      third: [],
       stopped: { notes: [], memos: ['memo 1', 'memo 2'] },
     },
   ])(
-    'keep every document when the second stops $stops and runs again',
-    async ({ second, stopped }) => {
-      expect({ outcome: await migrate(second), ...(await database()) }).toEqual({
+    'keep every document when $stops and the command runs again',
+    async ({ second, third, stopped }) => {
+      expect({ outcome: await migrate(second, third), ...(await database()) }).toEqual({
         outcome: 'MIGRATION.EXECUTION_FAILED',
         ...stopped,
         orderIndexes: ['_id_'],
@@ -130,7 +143,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
       await removeDuplicate();
 
-      expect({ outcome: await migrate(second), ...(await database()) }).toEqual({
+      expect({ outcome: await migrate(second, third), ...(await database()) }).toEqual({
         outcome: 'ok',
         notes: ['memo 1', 'memo 2'],
         memos: [],

@@ -1,0 +1,32 @@
+[
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Relation field \"Post.author\" is optional, but its key \"authorId\" is required. Prisma 6 accepts this, and Prisma 8 does not. Remove \"?\" from \"author\": the Prisma 6 client then types the relation as never null, and a read that includes it fails for a Post whose User is missing. Or add \"?\" to \"authorId\": the Prisma 6 client then types it as possibly null, and deleting a User sets it to null in the Post documents that refer to it, where the delete failed before."
+  },
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 26,
+    "message": "Relation field \"Profile.user\" is optional, but its key \"id\" is required. Prisma 6 accepts this, and Prisma 8 does not. Remove \"?\" from \"user\": the Prisma 6 client then types the relation as never null, and a read that includes it fails for a Profile whose User is missing."
+  },
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 33,
+    "message": "Relation field \"Note.author\" is optional, but its key fields \"authorId\", \"authorName\" are required. Prisma 6 accepts this, and Prisma 8 does not. Remove \"?\" from \"author\": the Prisma 6 client then types the relation as never null, and a read that includes it fails for a Note whose User is missing. Or add \"?\" to one of \"authorId\", \"authorName\": the Prisma 6 client then types it as possibly null."
+  },
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 39,
+    "message": "Relation field \"Draft.author\" is required but a field in @relation(fields: [...]) is optional. Prisma 6 refuses this too. Add \"?\" to \"author\" or make those fields required."
+  },
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 45,
+    "message": "Relation field \"Badge.owner\" is optional, but its key \"ownerId\" is required. Prisma 6 accepts this, and Prisma 8 does not. Remove \"?\" from \"owner\": the Prisma 6 client then types the relation as never null, and a read that includes it fails for a Badge whose User is missing."
+  }
+]

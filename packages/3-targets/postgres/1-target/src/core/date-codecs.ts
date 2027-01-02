@@ -26,7 +26,7 @@ import {
   pgTimestamptz,
   pgTimestamptzStoredText,
 } from './data-types';
-import { requireIsoDateStyle } from './date-time-wire-text';
+import { ordinaryDate, requireIsoDateStyle } from './date-time-wire-text';
 import {
   EARLIEST_POSTGRES_TIMESTAMP_MILLISECONDS,
   utcTimestampText,
@@ -41,6 +41,7 @@ interface DateCodecIdentity {
   /** The explicit types that hold digits below a millisecond, which a `Date` does not. */
   readonly finerTypes: string;
   readonly textCodecId: string;
+  readonly shape: 'instant' | 'dateTime';
   /** The instant, in the stored spelling of `pg/timestamptz`, that text of the codec's data type names. */
   readonly instantText: (text: string) => string;
 }
@@ -51,6 +52,7 @@ const TIMESTAMPTZ_DATE: DateCodecIdentity = {
   stringType: 'TimestamptzString',
   finerTypes: 'TimestamptzString and TimestamptzTemporal',
   textCodecId: PG_TIMESTAMPTZ_STRING_CODEC_ID,
+  shape: 'instant',
   instantText: pgTimestamptzStoredText,
 };
 
@@ -60,6 +62,7 @@ const TIMESTAMP_DATE: DateCodecIdentity = {
   stringType: 'TimestampString',
   finerTypes: 'TimestampString and TimestampInstant',
   textCodecId: PG_TIMESTAMP_STRING_CODEC_ID,
+  shape: 'dateTime',
   instantText: (text) => pgTimestamptzStoredText(`${pgTimestampStoredText(text)}Z`),
 };
 
@@ -90,6 +93,8 @@ function storedInstant(identity: DateCodecIdentity, text: string): string | unde
 }
 
 function decodeDate(identity: DateCodecIdentity, wire: unknown): Date {
+  const ordinary = ordinaryDate(identity.shape, wire);
+  if (ordinary !== undefined) return ordinary;
   const instant =
     typeof wire === 'string'
       ? storedInstant(identity, requireIsoDateStyle(identity.codecId, wire))

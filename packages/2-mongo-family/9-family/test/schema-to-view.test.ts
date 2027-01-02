@@ -70,37 +70,6 @@ describe('mongoSchemaToView', () => {
   });
 });
 
-describe('mongoSchemaToView validator conditions', () => {
-  it('shows each condition beside the $jsonSchema as mongosh takes it', () => {
-    const view = mongoSchemaToView(
-      new MongoSchemaIR(
-        [
-          new MongoSchemaCollection({
-            name: 'users',
-            validator: new MongoSchemaValidator({
-              jsonSchema: {},
-              otherConditions: { at: { $gt: new Date('2020-01-01T00:00:00Z') } },
-              validationLevel: 'strict',
-              validationAction: 'error',
-            }),
-          }),
-        ],
-        { fromDatabase: true },
-      ),
-    );
-    const [validator] = view.root.children?.[0]?.children ?? [];
-    expect(validator?.children?.map((child) => child.label)).toEqual([
-      'condition {"at":{"$gt":ISODate("2020-01-01T00:00:00.000Z")}}',
-    ]);
-    expect(validator?.meta).toEqual({
-      validationLevel: 'strict',
-      validationAction: 'error',
-      jsonSchema: {},
-      otherConditions: '{"at":{"$gt":ISODate("2020-01-01T00:00:00.000Z")}}',
-    });
-  });
-});
-
 describe('mongoSchemaToView indexes', () => {
   it('identifies each index by its name, so two indexes on the same keys stay apart', () => {
     const keys = [{ field: 'email', direction: 1 as const }];
@@ -124,5 +93,24 @@ describe('mongoSchemaToView indexes', () => {
       ['index-users-User_email_key', 'User_email_key'],
       ['index-users-User_email_idx', 'User_email_idx'],
     ]);
+  });
+
+  it('says that an index is not finished', () => {
+    const email = new MongoSchemaIndex({
+      name: 'email_1',
+      keys: [{ field: 'email', direction: 1 }],
+      building: true,
+    });
+    const view = mongoSchemaToView(
+      new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
+        fromDatabase: true,
+      }),
+    );
+
+    const index = view.root.children?.[0]?.children?.[0];
+    expect({
+      label: index?.labelParts.map(({ text }) => text).join(''),
+      meta: index?.meta,
+    }).toMatchObject({ label: 'index (email) (not finished)', meta: { building: true } });
   });
 });

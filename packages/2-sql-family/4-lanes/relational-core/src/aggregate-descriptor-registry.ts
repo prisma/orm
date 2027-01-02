@@ -168,6 +168,7 @@ export function buildSqlAggregateDescriptorRegistry(
         lower: descriptor.lower,
       };
     },
+    // biome-ignore lint/plugin/no-per-call-hidden-class: made once per registry
     *values(): IterableIterator<SqlAggregateDescriptor> {
       yield* validated;
     },

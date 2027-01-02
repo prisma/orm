@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mongoDecimal128Codec } from '../src/core/codecs';
-import { mongoBinary, mongoDecimal128, mongoObjectId } from '../src/core/data-types';
+import { mongoBinary, mongoDecimal128, mongoObjectId, mongoUuid } from '../src/core/data-types';
 
 describe('a Mongo value has one stored spelling', () => {
   it('refuses base64 with padding bits set, naming the base64 the type stores', () => {
@@ -26,11 +26,29 @@ describe('a Mongo value has one stored spelling', () => {
     );
   });
 
+  it.each(['A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11', 'a0eebc999c0b4ef8bb6d6bb9bd380a11'])(
+    'refuses the UUID %s, naming the lower case and hyphens it stores',
+    (text) => {
+      expect(() => mongoUuid.fromContract(text, {})).toThrow(
+        expect.objectContaining({
+          code: 'RUNTIME.DECODE_FAILED',
+          message:
+            'mongo/uuid JSON value must be "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", as mongo/uuid stores this value',
+        }),
+      );
+    },
+  );
+
   it('builds a value from another spelling in the spelling it stores', () => {
     expect({
       binary: mongoBinary.valueFrom('AB==', {}).value,
       objectId: mongoObjectId.valueFrom('507F1F77BCF86CD799439011', {}).value,
-    }).toEqual({ binary: 'AA==', objectId: '507f1f77bcf86cd799439011' });
+      uuid: mongoUuid.valueFrom('A0EEBC999C0B4EF8BB6D6BB9BD380A11', {}).value,
+    }).toEqual({
+      binary: 'AA==',
+      objectId: '507f1f77bcf86cd799439011',
+      uuid: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    });
   });
 });
 

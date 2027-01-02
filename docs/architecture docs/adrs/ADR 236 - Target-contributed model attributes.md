@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Target-contributed model attributes"
+description: "A target adds a `@@` attribute for models, such as PostgreSQL's `@@rls`, by registering a descriptor: its name, its arguments and a function that turns it into an entity or an index of the contract. The framework and the family never name it. A block can require one of its model, as a policy requires `@@rls`. Also explains `@@fullTextIndex`, which stores columns and language, not SQL."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 236 — Target-contributed model attributes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 Status: **Accepted**.
 

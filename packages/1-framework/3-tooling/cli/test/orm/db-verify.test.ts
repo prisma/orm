@@ -715,6 +715,73 @@ describe('db verify', () => {
       });
     });
 
+    describe('something that the database is still working on', () => {
+      const STILL_WORKING = schemaResult({
+        ok: false,
+        code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+        summary: 'Database schema does not satisfy contract',
+        schema: {
+          issues: [
+            blindCast<
+              SchemaDiffIssue,
+              'The renderer reads the path, the sides and the explanation'
+            >({
+              path: ['public', 'event', 'example'],
+              expected: { id: 'example', nodeKind: 'example' },
+              actual: { id: 'example', nodeKind: 'example' },
+              explanation: { text: 'The database is still working on this.', cause: 'in-progress' },
+            }),
+          ],
+        },
+      });
+      const wait = {
+        kind: 'user-choice',
+        label: 'Wait until the database has finished what is still in progress, then verify again',
+      };
+
+      it('names its cause in the result, and offers only to wait', async () => {
+        const dir = await projectDir();
+        mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', STILL_WORKING]] }));
+
+        const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+        expect(diagnosticsOf(run).map(({ nextActions }) => nextActions)).toEqual([[wait]]);
+        expect(JSON.parse(run.stdout)).toMatchObject({
+          result: { spaces: [{ issues: [{ explanation: { cause: 'in-progress' } }] }] },
+        });
+      });
+
+      it('keeps the actions of each contract space apart', async () => {
+        const dir = await projectDir();
+        mocks.dbVerify.mockResolvedValue(
+          aggregateOk({
+            perSpace: [
+              ['app', STILL_WORKING],
+              ['audit', DRIFTED],
+            ],
+          }),
+        );
+
+        const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+        expect(
+          diagnosticsOf(run).map(({ meta, nextActions }) => [
+            meta?.['spaceId'],
+            nextActions?.map(({ label }) => label),
+          ]),
+        ).toEqual([
+          ['app', [wait.label]],
+          [
+            'audit',
+            [
+              'Change the database to match the contract, then verify again',
+              'Or change the contract source to describe the database as it is, re-run contract emit, then verify again',
+            ],
+          ],
+        ]);
+      });
+    });
+
     it('draws the drift as a tree the engine paints', async () => {
       const dir = await projectDir();
       mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', DRIFTED]] }));

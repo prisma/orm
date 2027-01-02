@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { quotedList } from './mongo-plan-text';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
@@ -29,23 +30,13 @@ export interface ApplyProgress {
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
   copyCounts: CopyCounts | undefined;
-  /** Whether a command changed the database, its signature and ledger included. */
-  changedDatabase: boolean;
-  /** Whether a command of an operation changed the database. */
-  operationsChangedDatabase: boolean;
-  /** The contract the space's signature recorded when the run began, `null` for no signature, and `undefined` until the run has compared it with its plan. */
-  startedAt: string | null | undefined;
   migrations: readonly PlannedMigration[];
-  /** The position in `migrations` of the one being applied; their number once all are done. */
+  /** The position in `migrations` of the one that is running. */
   current: number;
-  /** How many operations of the current migration this run found done and skipped. */
-  skipped: number;
-  /** The migrations this run recorded in the ledger and the signature, which no later run repeats. */
-  recorded: readonly PlannedMigration[];
-  /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
-  recording: readonly PlannedMigration[];
-  /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
-  changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
+  /** How many of `migrations`, from the first, the ledger and the signature record. No later run repeats them. */
+  recorded: number;
+  /** While the signature is being written, how many of `migrations` it will record. After an error it isn't known whether it does. */
+  signing: number | undefined;
 }
 
 export function newApplyProgress(): ApplyProgress {
@@ -56,30 +47,58 @@ export function newApplyProgress(): ApplyProgress {
     inFlightMayHaveWritten: false,
     recordWriteUnresolved: false,
     copyCounts: undefined,
-    changedDatabase: false,
-    operationsChangedDatabase: false,
-    startedAt: undefined,
     migrations: [],
     current: 0,
-    skipped: 0,
-    recorded: [],
-    recording: [],
-    changeFoundAfterStop: undefined,
+    recorded: 0,
+    signing: undefined,
   };
 }
 
-/** Notes that a command of an operation changed the database. */
-export function noteOperationChange(progress: ApplyProgress): void {
-  progress.changedDatabase = true;
-  progress.operationsChangedDatabase = true;
+/** The index of the running migration's first operation. The next run repeats none before it. */
+export function currentMigrationStart({
+  operations,
+  migrations,
+  current,
+}: Readonly<ApplyProgress>): number {
+  return migrations[current]?.start ?? operations.length;
 }
 
-/** The index of the current migration's first operation: the next run repeats none before it. */
-export function currentMigrationStart(progress: Readonly<ApplyProgress>): number {
-  return progress.migrations[progress.current]?.start ?? progress.operations.length;
+/** Which of `migrations`, as the subject of a sentence, and whether it is only one. A migration without a directory, as under `db update`, has no name. */
+function namedMigrations(
+  migrations: readonly PlannedMigration[],
+): { readonly names: string; readonly one: boolean } | undefined {
+  const names = migrations.map(({ edge }) => edge.dirName);
+  if (names.length === 0 || names.includes('')) return undefined;
+  return { names: quotedList(names), one: names.length === 1 };
 }
 
-/** The operations of the current migration that finished, and the one that was running when the apply stopped. */
+/** What a run that stopped says of the migrations it recorded, if there are any, and of those whose record is in doubt. Where the next run starts is left out while it isn't known: when another command moved the signature, or the write of the signature failed. */
+export function recordedText(
+  { migrations, recorded, signing }: Readonly<ApplyProgress>,
+  signatureMoved: boolean,
+): string | undefined {
+  const done = namedMigrations(migrations.slice(0, recorded));
+  const doubtful = namedMigrations(migrations.slice(recorded, signing ?? recorded));
+  const next = migrations[recorded]?.edge.dirName;
+  const sentences: string[] = [];
+  if (done !== undefined) {
+    const finished = `${done.one ? 'Migration' : 'Migrations'} ${done.names} finished and ${done.one ? 'is' : 'are'} recorded`;
+    sentences.push(
+      next === undefined || doubtful !== undefined || signatureMoved
+        ? `${finished}.`
+        : `${finished}, so the next run starts at migration ${JSON.stringify(next)}.`,
+    );
+  }
+  if (doubtful !== undefined) {
+    const { names, one } = doubtful;
+    sentences.push(
+      `The write that records ${one ? 'migration' : 'migrations'} ${names} failed, so ${one ? 'it' : 'they'} may be recorded or not. migration status shows whether ${one ? 'it is' : 'they are'} still pending.`,
+    );
+  }
+  return sentences.length === 0 ? undefined : sentences.join(' ');
+}
+
+/** The operations of the running migration that finished, and the one that was running when the apply stopped. */
 export function operationsThatMayHaveRun(
   progress: Readonly<ApplyProgress>,
 ): readonly AnyMongoMigrationOperation[] {

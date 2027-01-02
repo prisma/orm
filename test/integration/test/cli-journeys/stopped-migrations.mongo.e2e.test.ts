@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -21,7 +22,6 @@ import {
   parseJsonOutput,
   parseMigrationStatusJson,
   runContractEmit,
-  runDbSign,
   runMigrate,
   runMigrationLog,
   runMigrationPlan,
@@ -174,7 +174,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
 
     expect(stopped.exitCode).not.toBe(0);
     expect(engineError(stopped)?.why).toContain(
-      `Migration "${first}" is recorded, so the next run starts at migration "${second}".`,
+      `Migration "${first}" finished and is recorded, so the next run starts at migration "${second}".`,
     );
     expect(await records()).toEqual({
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'pending' },
@@ -192,58 +192,24 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     });
   });
 
-  it('lets db sign record a migration whose data transform never finished, since db sign compares only the schema', async () => {
-    startProject('signed_unfinished');
-    await planMigration('initial', '', '', []);
-    await planMigration(
-      'transform',
-      '  a Int?',
-      `dataTransform('unfinished', {
-        check: { source: () => rawAggregate('counters', [{ $match: { done: false } }]) },
-        run: () => rawUpdateMany('counters', {}, { $inc: { runs: 1 } }),
-      }),`,
-      ['--from', latestMigrationToHash(ctx)],
+  it('offers no db sign after a first run that recorded a migration and then stopped at a check', async () => {
+    startProject('stopped_first_run');
+    const first = await planMigration(
+      'initial',
+      '',
+      "createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_1', unique: true }),",
+      [],
     );
-    const counters = client.db('signed_unfinished').collection('counters');
-    await counters.insertOne({ done: false });
+    const second = await planMigration('index', '\n  @@index([name])', '', [
+      '--from',
+      latestMigrationToHash(ctx),
+    ]);
 
-    expect(engineError(await runMigrate(ctx, ['--json']))?.code).toBe('MIGRATION.POSTCHECK_FAILED');
-    const signed = await runDbSign(ctx);
-    const migrated = await runMigrate(ctx);
-
-    expect({
-      signed: signed.exitCode,
-      migrated: migrated.exitCode,
-      counters: await counters.findOne({}, { projection: { _id: 0 } }),
-    }).toEqual({ signed: 0, migrated: 0, counters: { done: false, runs: 1 } });
-  });
-
-  it('advises db sign on every run for a database that is ahead and has no signature', async () => {
-    startProject('ahead_without_signature');
-    const from = () => ['--from', latestMigrationToHash(ctx)];
-    await planMigration('initial', '', '', []);
-    await planMigration('index', '\n  @@index([name])', '', from());
-    await planMigration('unique', '\n  @@unique([name])', '', from());
-    const applied = await runMigrate(ctx);
-    expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
-    const db = client.db('ahead_without_signature');
-    const signatures = db.collection<{ _id: string }>('prisma_signatures');
-    await signatures.deleteOne({ _id: 'app' });
-
-    for (const run of ['first', 'second']) {
-      const stopped = engineError(await runMigrate(ctx, ['--json']));
-      expect({
-        run,
-        code: stopped?.code,
-        signature: await signatures.findOne({ _id: 'app' }),
-      }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
-      expect(stopped?.why).toMatch(
-        /^The database has no contract signature\. If it was set up without db migrate and already matches the contract, adopt it with db sign/,
-      );
-    }
-
-    const signed = await runDbSign(ctx);
-    expect(signed.exitCode, `db sign: ${signed.stdout}\n${signed.stderr}`).toBe(0);
-    expect((await runMigrate(ctx)).exitCode).toBe(0);
+    const terminal = await runMigrate(ctx);
+    const shown = stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`);
+    expect(shown).toContain(
+      `Migration "${first}" finished and is recorded, so the next run starts at migration "${second}".`,
+    );
+    expect(shown).not.toMatch(/prisma\S* db sign|no contract signature/);
   });
 });

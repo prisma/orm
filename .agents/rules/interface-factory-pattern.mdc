@@ -8,6 +8,8 @@ alwaysApply: false
 
 **Pattern**: Export interfaces and factory functions. Keep classes as private implementation details.
 
+**Exception**: a class that another package has to extend is exported, only to be extended and never as a type to depend on, as [ADR 230](../../docs/architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes.
+
 ## Do
 
 ```typescript

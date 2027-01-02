@@ -371,7 +371,10 @@ describe('MongoMigrationRunner', () => {
     });
   });
 
-  it('takes the start of a plan without an origin, as db update makes, from its edge', async () => {
+  it('proceeds when signature exists but plan has no origin (db update path)', async () => {
+    // `plan.origin == null` skips origin validation: the caller (`db update`)
+    // does its own correctness check via live-schema introspection, so
+    // signature continuity is not required.
     await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'existing',
       profileHash: 'p1',
@@ -386,7 +389,7 @@ describe('MongoMigrationRunner', () => {
     const runner = makeRunner();
     const result = await runner.execute({
       plan: serialized,
-      migrationEdges: synthEdges(plan).map((edge) => ({ ...edge, from: 'existing' })),
+      migrationEdges: synthEdges(plan),
 
       destinationContract: contract,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

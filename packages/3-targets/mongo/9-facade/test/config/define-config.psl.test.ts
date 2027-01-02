@@ -65,7 +65,7 @@ describe('a Prisma 8 Mongo schema read through defineConfig', () => {
       expect.objectContaining({
         code: 'PSL_UNRESOLVED_REFERENCE',
         message:
-          'Field "Post.value" has type "Int23", which is not a scalar type, an enum, a composite type or a model. The Mongo scalar types are Int, BigInt, Float, Decimal, Boolean, Bytes, String, Json, DateTime, Date, Time, Duration, ObjectId, Bson and Vector.',
+          'Field "Post.value" has type "Int23", which is not a scalar type, an enum, a composite type or a model. The Mongo scalar types are Int, BigInt, Float, Decimal, Boolean, Bytes, String, Json, DateTime, Date, Time, Duration, ObjectId, Uuid, Bson and Vector.',
       }),
     ]);
   });

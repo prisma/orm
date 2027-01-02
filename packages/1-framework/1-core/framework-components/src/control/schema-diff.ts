@@ -35,7 +35,10 @@ export interface SchemaDiffIssue<TNode extends DiffableNode = DiffableNode> {
 export interface NodeMismatchExplanation {
   /** The explanation as text for people. */
   readonly text: string;
-  readonly cause: 'differs' | 'possibly-equivalent';
+  /**
+   * `in-progress`: the database is still working on the actual node, which otherwise equals the expected one, so the difference can pass without a change. Not for something that the database has given up and left behind, because waiting does not help there.
+   */
+  readonly cause: 'differs' | 'possibly-equivalent' | 'in-progress';
 }
 
 /** A database that does not provide what the contract requires; built only by `databaseCapabilitiesNotProvidedIssue`, so `text` is always rendered from `notProvided`. */

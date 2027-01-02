@@ -1,6 +1,5 @@
 export { mongoTargetDescriptor } from '../core/migrations/control-target';
 export { FilterEvaluator } from '../core/migrations/filter-evaluator';
-export type { MongoMigrationRunnerFailure } from '../core/migrations/mongo-apply-records';
 export {
   deserializeMongoOp,
   deserializeMongoOps,
@@ -13,6 +12,7 @@ export type { MongoPlannerConflict } from '../core/migrations/mongo-planner-conf
 export {
   MongoMigrationRunner,
   type MongoMigrationRunnerExecuteOptions,
+  type MongoMigrationRunnerFailure,
   type MongoMigrationRunnerResult,
 } from '../core/migrations/mongo-runner';
 export { MongoTargetSchemaVerifier } from '../core/migrations/mongo-target-schema-verifier';

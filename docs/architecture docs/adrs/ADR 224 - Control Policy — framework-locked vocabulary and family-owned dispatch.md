@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Control policy: a framework-locked vocabulary with family-owned dispatch"
+description: "Each stored object in a contract has a control policy, which says whether Prisma may change it and how strictly it is checked: `managed` (the default), `tolerated`, `external` or `observed`. It comes from the object, or else from the contract's default. Only the framework adds values. Under the default `external`, no object can be managed. Columns and namespaces have no policy of their own."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 224 — Control policy: a framework-locked vocabulary with family-owned dispatch
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-04
@@ -91,8 +103,6 @@ The four values sit on a spectrum of framework ownership:
 
 `managed` is the framework's home ground: it owns the object end to end. Under `external` and `observed` it never creates, alters or drops the object, which is what referencing someone else's schema requires. They differ in what a difference means. Choose `external` when the application cannot work with a different object and its author can get the object or the declaration corrected, such as a table that another team in the same company migrates. Choose `observed` when the object's owner may change it and the application's author can do nothing about it: the verifier warns about differences and fails on none. `tolerated` creates an object once and then leaves it alone, which is useful for objects the framework introduces but does not keep in lockstep.
 
-An application may also set `external` on an object of its own, to keep something in the database that the contract cannot hold, such as a condition that somebody added by hand to the validator of a MongoDB collection. The verifier accepts such an addition and still requires everything the contract declares. The policy covers the whole object and not only that condition, so the application's team takes over every later change to the object, in every database. In a new database, the team also adds what the migrations from before the switch to `external` do not create. An error or guide that suggests this use must say what the team has to do.
-
 A later 8.x release may add a value, so the type is an open set: `NonExhaustive<…>` accepts the four values and any other string, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read.
 
 ```ts
@@ -142,7 +152,7 @@ Where the field lives is shaped by the contract IR's structure ([ADR 221](ADR%20
 
 ## Family-owned dispatch, target-supplied hooks
 
-The verifier and the planner both decide what to do per object by switching on its effective policy. That decision is identical across every target within a family, so it lives **once on the family's abstract base** rather than being re-implemented per target. This is the [three-layer polymorphic IR pattern](../patterns/three-layer-polymorphic-ir.md): the framework defines the vocabulary and the resolver, the family owns the dispatch, and the target supplies only the hooks the dispatch cannot know on its own.
+The verifier and the planner both decide what to do per object by switching on its effective policy. That decision is identical across every target within a family, so it lives **once on the family's abstract base** rather than being re-implemented per target. This is the [three-layer polymorphic IR](../subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy): the framework defines the vocabulary and the resolver, the family owns the dispatch, and the target supplies only the hooks the dispatch cannot know on its own.
 
 For the SQL verifier, the target supplies one hook, `normalizeDefault`, which canonicalises the spelling of column default expressions. Type spelling needs no hook: the contract side is written from the column's data type ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)), and the target's introspection reports the database's type in that same written form (`int4` and `integer` are the same Postgres type and both arrive as `int4`). Neither step claims that two distinct types are equivalent. After normalisation, column-type comparison is **exact equality** for all four control policies. There is no "compatible-shape" seam; the family base does not delegate a compatibility relation to the target.
 
@@ -239,5 +249,5 @@ The cost is borne at the IR leaves. Because the framework namespace interface ca
 ## References
 
 - [ADR 221 — Contract IR: two planes with a uniform entity coordinate and pack-contributed entity kinds](ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md) — the two-plane IR and the `Namespace { id, kind }` constraint that places the policy field on each storage leaf.
-- [Pattern: Three-layer polymorphic IR](../patterns/three-layer-polymorphic-ir.md) — the framework-vocabulary → family-dispatch → target-hook layering instantiated here.
+- [Three-layer polymorphic IR](../subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy) — the framework-vocabulary → family-dispatch → target-hook layering instantiated here.
 - [ADR 151 — Control plane descriptors and instances](ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md) and [ADR 204 — Domain actions vs composable primitives in the control plane](ADR%20204%20-%20Domain%20actions%20vs%20composable%20primitives%20in%20the%20control%20plane.md) — the *control plane* (migrate/verify execution), distinct from the *control policy* this ADR defines.

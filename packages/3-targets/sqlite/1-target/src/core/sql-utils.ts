@@ -23,7 +23,7 @@ export function quoteIdentifier(identifier: string): string {
       meta: { value: identifier.replace(/\0/g, '\\0'), context: 'identifier' },
     });
   }
-  return `"${identifier.replace(/"/g, '""')}"`;
+  return identifier.includes('"') ? `"${identifier.replaceAll('"', '""')}"` : `"${identifier}"`;
 }
 
 export function escapeLiteral(value: string): string {

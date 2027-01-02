@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Package Layering & Target-Family Namespacing"
+description: "Each package has a domain, a layer and a plane, and these decide what it may import. The framework imports no other domain, and no family another. A layer imports only itself and layers closer to the core. Migration and runtime code never import each other. Under `3-targets`, folder numbers give the order. CI doesn't check the domain rules between packages."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 140 — Package Layering & Target-Family Namespacing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 ## At a glance
 

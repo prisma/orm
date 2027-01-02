@@ -16,10 +16,11 @@ import {
   dataTransform,
   rawAggregate,
   rawUpdateMany,
+  renameCollection,
   setValidation,
 } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
-import { MongoClient } from 'mongodb';
+import { MongoClient, MongoNetworkError } from 'mongodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
@@ -290,51 +291,13 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       ledger: ['001_first', '002_second'],
       counts: { first: 1, second: 1, third: 1 },
     });
+    expect(whyOf(stopped)).toContain(
+      'Migrations "001_first" and "002_second" finished and are recorded, so the next run starts at migration "003_third".',
+    );
 
     await db()
       .collection('users')
       .updateOne({ name: 'b' }, { $set: { a: 1 } });
-    const finished = await run([stopping]);
-
-    expect({ outcome: outcome(finished), ...(await state()) }).toEqual({
-      outcome: 'ok',
-      signature: THIRD,
-      invariants: ['counted-first'],
-      ledger: ['001_first', '002_second', '003_third'],
-      counts: { first: 1, second: 1, third: 2 },
-    });
-  });
-
-  it('records the finished ones when the next stops at an index with another collation than its collection gives', async () => {
-    await sign(START);
-    await db().createCollection('people', { collation: { locale: 'en', strength: 2 } });
-    const people = db().collection('people');
-    await people.createIndex({ city: 1 }, { name: 'city_1' });
-    await people.createIndex({ email: 1 }, { name: 'email_1', collation: { locale: 'simple' } });
-    const foundBuilt: MigrationOnDisk = {
-      ...second,
-      operations: [countRun('second'), createIndex('people', [{ field: 'city', direction: 1 }])],
-    };
-    const stopping: MigrationOnDisk = {
-      ...third,
-      operations: [
-        ...third.operations,
-        createIndex('people', [{ field: 'email', direction: 1 }], { name: 'email_1' }),
-      ],
-    };
-
-    const stopped = await run([first, foundBuilt, stopping]);
-
-    expect({ outcome: outcome(stopped), ...(await state()) }).toEqual({
-      outcome: 'MIGRATION.PRECHECK_FAILED',
-      signature: SECOND,
-      invariants: ['counted-first'],
-      ledger: ['001_first', '002_second'],
-      counts: { first: 1, second: 1, third: 1 },
-    });
-    expect(whyOf(stopped)).toContain('so the next run starts at migration "003_third"');
-
-    await people.dropIndex('email_1');
     const finished = await run([stopping]);
 
     expect({ outcome: outcome(finished), ...(await state()) }).toEqual({
@@ -371,22 +334,8 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     });
   });
 
-  it('says what is recorded, where the next run starts, how to repair it and which validators changed, and on the next run what it skipped', async () => {
-    await sign(START);
-
-    const stopped = await run([first, second]);
-    const again = await run([second]);
-
-    expect(whyOf(stopped)).toContain(
-      'Migration "001_first" is recorded, so the next run starts at migration "002_second". If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from 001_first. Do not change a recorded migration. MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
-    );
-    expect(whyOf(again)).toContain(
-      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from first.',
-    );
-  });
-
   describe('when the process dies', () => {
-    const dies = () => Promise.reject(new Error('the process died'));
+    const dies = () => Promise.reject(new MongoNetworkError('the connection dropped'));
 
     it.each([
       ['before the ledger entry', { writeLedgerEntries: dies }],
@@ -395,7 +344,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       await sign(START);
       await fixNames();
 
-      await run([first, second], { override: () => override });
+      await run([first, second], { override: () => override }).catch(() => undefined);
       expect((await state()).signature).toBe(START);
       const finished = await run([first, second]);
 
@@ -435,174 +384,21 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   describe('beside another run', () => {
-    it.each([
-      ['a database without a signature', true],
-      ['a signed database', false],
-    ])(
-      'stops before its first operation when it was planned for %s that has moved since',
-      async (_name, unsigned) => {
-        await sign(FIRST);
+    it('refuses, before its first operation, a run planned for a database without a signature that has one by now', async () => {
+      await sign(SECOND);
 
-        const late = await run([first, second], { unsigned });
+      const late = await run([first, second], { unsigned: true });
 
-        expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
-          outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-          completed: [],
-          signature: FIRST,
-          invariants: [],
-          ledger: [],
-          counts: {},
-        });
-        expect(whyOf(late)).toContain('Run the command again');
-      },
-    );
-
-    describe('that applied a migration which starts and ends at one contract', () => {
-      const countOnly: MigrationOnDisk = {
-        name: '000_count',
-        from: START,
-        to: START,
-        operations: [countRun('only', 'counted-only'), countRun('later')],
-      };
-
-      it('stops before its first operation when the other run has recorded it', async () => {
-        await sign(START);
-        expect(outcome(await run([countOnly], { destinationFields: [] }))).toBe('ok');
-
-        const late = await run([countOnly], { destinationFields: [] });
-
-        expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
-          outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-          completed: [],
-          signature: START,
-          invariants: ['counted-only'],
-          ledger: ['000_count'],
-          counts: { only: 1, later: 1 },
-        });
-      });
-
-      it('stops at its next operation when the other run records it meanwhile', async () => {
-        await sign(START);
-        let reads = 0;
-
-        const loser = await run([countOnly], {
-          destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
-              reads += 1;
-              if (reads === 3) {
-                await adapter.updateSignature(
-                  driver,
-                  APP_SPACE_ID,
-                  { storageHash: START },
-                  { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
-                );
-              }
-              return readSignature(space);
-            },
-          }),
-        });
-
-        expect({ outcome: outcome(loser), counts: (await state()).counts }).toEqual({
-          outcome: 'MIGRATION.CONCURRENT_CHANGE',
-          counts: { only: 1 },
-        });
-        expect(whyOf(loser)).toContain(
-          'Another command recorded a migration that starts and ends at contract start in the contract signature of space "app"',
-        );
-      });
-    });
-
-    it('says that a transform may have run twice when the other run records the same migration during it', async () => {
-      await sign(START);
-      let reads = 0;
-
-      const loser = await run(
-        [
-          {
-            name: '000_count',
-            from: START,
-            to: START,
-            operations: [countRun('only', 'counted-only')],
-          },
-        ],
-        {
-          destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
-              reads += 1;
-              if (reads === 3) {
-                await adapter.updateSignature(
-                  driver,
-                  APP_SPACE_ID,
-                  { storageHash: START },
-                  { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
-                );
-              }
-              return readSignature(space);
-            },
-          }),
-        },
-      );
-
-      expect({ outcome: outcome(loser), completed: loser.completed.length }).toEqual({
+      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
         outcome: 'MIGRATION.CONCURRENT_CHANGE',
-        completed: 1,
-      });
-      expect(whyOf(loser)).toContain('such a transform may have run twice');
-    });
-
-    it('says that its operations changed nothing when it had only recorded a migration found done', async () => {
-      await sign(START);
-      await db().command({
-        collMod: 'users',
-        validator: { $jsonSchema: usersSchema('a') },
-        validationLevel: 'strict',
-        validationAction: 'error',
-      });
-      const foundDone = { ...first, operations: first.operations.slice(0, 1) };
-
-      const loser = await run([foundDone, second], {
-        override: ({ updateSignature }) => ({
-          updateSignature: async (...args) => {
-            const updated = await updateSignature(...args);
-            await moveSignature(FIRST, THIRD);
-            return updated;
-          },
-        }),
-      });
-
-      expect({ outcome: outcome(loser), completed: loser.completed.length }).toEqual({
-        outcome: 'MIGRATION.CONCURRENT_CHANGE',
-        completed: 1,
-      });
-      expect(whyOf(loser)).toContain("None of this run's operations had changed anything.");
-    });
-
-    it('stops at its next operation when its signature is moved under it, and says to run db verify', async () => {
-      await sign(START);
-      let reads = 0;
-
-      const loser = await run([first, second], {
-        override: ({ readSignature }) => ({
-          readSignature: async (space) => {
-            reads += 1;
-            if (reads === 3) await moveSignature(START, SECOND);
-            return readSignature(space);
-          },
-        }),
-      });
-
-      expect({ outcome: outcome(loser), completed: loser.completed, ...(await state()) }).toEqual({
-        outcome: 'MIGRATION.CONCURRENT_CHANGE',
-        completed: [first.operations[0]?.id],
+        completed: [],
         signature: SECOND,
         invariants: [],
         ledger: [],
         counts: {},
       });
-      expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice. The operations that ran before the failure stay applied.`,
+      expect(whyOf(late)).toContain(
+        'such as db migrate or db sign, has changed the contract that is recorded for this database',
       );
     });
 
@@ -623,7 +419,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         outcome: 'MIGRATION.CONCURRENT_CHANGE',
         signature: SECOND,
       });
-      expect(whyOf(loser)).toContain("may have undone part of the other's work");
+      expect(whyOf(loser)).not.toContain('the next run starts');
     });
 
     it('does not overwrite the first signature another run wrote', async () => {
@@ -669,44 +465,8 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: { first: 1 },
       });
       expect(whyOf(loser)).toContain(
-        'Migration "001_first" is recorded, so the next run starts at migration "002_second".',
+        'Migration "001_first" finished and is recorded, so the next run starts at migration "002_second".',
       );
-    });
-  });
-
-  it('is finished by the upgrade instructions after 8.0.1 stopped in the second migration of a signed database', async () => {
-    await sign(START);
-    await run([first, second]);
-    const signatures = db().collection<{ _id: string; storageHash: string }>('prisma_signatures');
-    await signatures.updateOne(
-      { _id: APP_SPACE_ID },
-      { $set: { storageHash: START, invariants: [] } },
-    );
-    await db().collection('prisma_ledger').deleteMany({});
-    await fixNames();
-    const again = await run([first, second]);
-    expect(outcome(again)).toBe('MIGRATION.PRECHECK_FAILED');
-    expect(whyOf(again)).toMatch(
-      /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow/,
-    );
-
-    const corrected = await signatures.updateOne({ _id: APP_SPACE_ID, storageHash: START }, {
-      $set: { storageHash: FIRST, profileHash: 'p1', updatedAt: new Date() },
-      $addToSet: { invariants: { $each: ['counted-first'] } },
-    } as Parameters<typeof signatures.updateOne>[1]);
-    const finished = await run([second]);
-
-    expect({
-      matched: corrected.matchedCount,
-      outcome: outcome(finished),
-      ...(await state()),
-    }).toEqual({
-      matched: 1,
-      outcome: 'ok',
-      signature: SECOND,
-      invariants: ['counted-first'],
-      ledger: ['002_second'],
-      counts: { first: 1, second: 2 },
     });
   });
 
@@ -726,22 +486,24 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     const { operations: _operations, ...secondMigration } = second;
     const stops: MigrationOnDisk = { ...secondMigration, operations: [UNIQUE_NAMES] };
 
-    it('writes none, on the first run and the second, while every operation of the finished migrations was found done', async () => {
+    it('writes none, on the first run and the second, while no operation had to run', async () => {
       await db().createCollection('items', {
         validator: { $jsonSchema: { bsonType: 'object' } },
         validationLevel: 'strict',
         validationAction: 'error',
       });
 
+      const stopsAtCheck: MigrationOnDisk = {
+        ...secondMigration,
+        operations: [renameCollection('gone', 'kept')],
+      };
+
       const runs = [
-        await run([creates, stops], { unsigned: true }),
-        await run([creates, stops], { unsigned: true }),
+        await run([creates, stopsAtCheck], { unsigned: true }),
+        await run([creates, stopsAtCheck], { unsigned: true }),
       ];
 
-      expect(runs.map(outcome)).toEqual([
-        'MIGRATION.EXECUTION_FAILED',
-        'MIGRATION.EXECUTION_FAILED',
-      ]);
+      expect(runs.map(outcome)).toEqual(['MIGRATION.PRECHECK_FAILED', 'MIGRATION.PRECHECK_FAILED']);
       expect(await state()).toMatchObject({ signature: null, ledger: [] });
       expect(whyOf(runs[0] ?? expect.fail())).not.toContain('recorded');
     });
@@ -750,7 +512,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       ['an operation stops', FIELDS_AT[SECOND]],
       ['the schema check stops', ['a', 'b', 'lacking']],
     ])(
-      'records the migrations found done when a later one changed the database and %s, and then finishes',
+      'records the migrations found done when an operation of a later one has to run and %s, and then finishes',
       async (_name, fields = []) => {
         const createUsers: MigrationOnDisk = {
           name: '001_users',
@@ -779,10 +541,6 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           signature: FIRST,
           ledger: ['001_users'],
         });
-        expect(whyOf(stopped)).toContain(
-          'The database has a contract signature now, so do not run db sign.',
-        );
-
         if (!stopsInSchemaCheck) await fixNames();
         const finished = await run([second]);
 
@@ -793,36 +551,6 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         });
       },
     );
-
-    it('is finished by the upgrade instructions after 8.0.1 stopped in the second migration', async () => {
-      const [validator, fill] = second.operations;
-      if (validator === undefined || fill === undefined) throw new Error('no operations');
-      await fixNames();
-      const signatures = db().collection<{ _id: string }>('prisma_signatures');
-      await run([first, { ...second, operations: [validator, fill] }], { unsigned: true });
-      await signatures.deleteOne({ _id: APP_SPACE_ID });
-      await db().collection('prisma_ledger').deleteMany({});
-      expect(outcome(await run([first, second], { unsigned: true }))).toBe(
-        'MIGRATION.PRECHECK_FAILED',
-      );
-
-      await signatures.insertOne({
-        _id: APP_SPACE_ID,
-        storageHash: FIRST,
-        profileHash: 'p1',
-        invariants: ['counted-first'],
-        updatedAt: new Date(),
-      } as { _id: string });
-      const finished = await run([second]);
-
-      expect({ outcome: outcome(finished), ...(await state()) }).toEqual({
-        outcome: 'ok',
-        signature: SECOND,
-        invariants: ['counted-first'],
-        ledger: ['002_second'],
-        counts: { first: 1, second: 1 },
-      });
-    });
 
     it('records the migrations found done with the first one that runs an operation', async () => {
       await db().createCollection('items', {

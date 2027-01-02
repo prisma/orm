@@ -9,7 +9,7 @@ import { RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
 import { describe, expect, it } from 'vitest';
 import { MongoMigration } from '../src/core/mongo-migration';
-import { encodeBsonValues } from '../src/core/stored-operation';
+import { createDocumentEncoder, encodeBsonValues } from '../src/core/stored-operation';
 import type { Contract } from './fixtures/migration-contract.d';
 import contractJson from './fixtures/migration-contract.json' with { type: 'json' };
 
@@ -147,6 +147,15 @@ describe('the operations a migration.ts gives', () => {
         message:
           'At run[0].command.filter.name, operation "delete" (number 2 of the migration) holds a value JSON cannot hold, so ops.json would lose it.',
         fix: expect.stringContaining('encodeBsonValues(…)'),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label: expect.stringContaining('encodeBsonValues(…)'),
+          },
+          { kind: 'run-command', command: 'node <migration folder>/migration.ts' },
+          { kind: 'user-choice', label: expect.stringContaining('goes around it') },
+          { kind: 'open-url', label: 'The steps for going around a migration' },
+        ],
       });
     });
   });
@@ -242,5 +251,70 @@ describe('the operations a migration.ts gives', () => {
     await expect(buildMigrationArtifacts(migration, null)).rejects.toMatchObject({
       code: 'MIGRATION.PLAN_NOT_ARRAY',
     });
+  });
+});
+
+describe('Extended JSON in the documents a factory is given', () => {
+  const refusal = (place: string, factory = 'createIndex') => {
+    const encoder = createDocumentEncoder(`${factory} of collection events`);
+    const encode = () => encoder.encode(place, { at: { $gt: { $date: '2020-01-01T00:00:00Z' } } });
+    return expect(encode);
+  };
+
+  it('points at the contract first for the filter of an index, which the planner takes from there', () => {
+    refusal('partialFilterExpression').toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(/^At partialFilterExpression\.at\.\$gt, createIndex of/),
+        fix: expect.stringMatching(
+          /^If this is the filter of an index in your contract, .*a contract cannot hold the value yet\. .* If you wrote the filter in migration\.ts instead: .*write new Date\("…"\)/,
+        ),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label: expect.stringContaining('the filter of an index in your contract'),
+          },
+          {
+            kind: 'run-command',
+            label: 'Emit the contract, and then run the command again',
+            command: '{bin} contract emit',
+          },
+          { kind: 'edit-file', label: expect.stringContaining('in migration.ts') },
+          expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
+          { kind: 'user-choice', label: expect.stringContaining('goes around it') },
+          expect.objectContaining({ kind: 'open-url' }),
+        ],
+      }),
+    );
+  });
+
+  it('says how to drop an index with such a filter, which stays refused when the contract loses it', () => {
+    refusal('partialFilterExpression', 'dropIndex').toThrow(
+      expect.objectContaining({
+        fix: expect.stringMatching(
+          /return \[\{ \.\.\.dropIndex\(collection, keys, \{ name \}\), precheck: \[\] \}\], without the filter.* yourself: .*write new Date\("…"\)/,
+        ),
+        nextActions: [
+          { kind: 'user-choice', label: expect.stringContaining('drop the index in mongosh') },
+          { kind: 'edit-file', label: expect.stringContaining('the only change of the contract') },
+          expect.objectContaining({
+            command: '{bin} migration new --from <contract> --name drop-index',
+          }),
+          { kind: 'edit-file', label: expect.stringContaining('precheck: []') },
+          expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
+          expect.objectContaining({ command: '{bin} db migrate' }),
+          { kind: 'user-choice', label: expect.stringContaining('in migration.ts yourself') },
+          { kind: 'edit-file', label: expect.stringContaining('write new Date("…")') },
+          expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
+          { kind: 'user-choice', label: expect.stringContaining('goes around it') },
+          expect.objectContaining({ kind: 'open-url' }),
+        ],
+      }),
+    );
+  });
+
+  it('names no contract for another document', () => {
+    refusal('filter').toThrow(
+      expect.objectContaining({ fix: expect.not.stringContaining('contract') }),
+    );
   });
 });
