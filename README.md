@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:40 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:41 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -109,7 +109,7 @@ Nothing to approve.
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | A draft again: cut to the values in a filter. Follows [#31647](https://github.com/prisma/orm/pull/31647) |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Cut from 76 files to 38, on the branch of [#31646](https://github.com/prisma/orm/pull/31646), which it follows |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's five objections to the docs are answered and pushed. A local run of Steward judges it before the second public one |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | A local run of Steward objects that the decision record promises more than some reads do yet. Its author has the approach judged before changing it again |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut, with `main` taken in, and in review. Follows a small pull request for TML-4468, and needs your permission for one line of a test |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Two judges have read the corrections. What is left is wording, and the next actions of its warning. Steward objects without them, so it waits for your answer on the framework field |
