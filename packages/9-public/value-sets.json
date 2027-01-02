@@ -74,12 +74,6 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
-      "type": "BuildRefusal.relationNullability.contradiction",
-      "status": "closed",
-      "reason": "A to-one relation is declared optional or required, and the contradiction names the declaration its foreign key fields disagree with. There is no third declaration, so the set is complete by its nature."
-    },
-    {
-      "package": "@prisma/orm-family-mongo",
       "type": "CollModCommand.validationAction",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
