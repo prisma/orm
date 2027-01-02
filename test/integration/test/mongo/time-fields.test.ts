@@ -205,14 +205,16 @@ describe('the validator of a Time and a Duration', () => {
             .collection(collection)
             .insertOne({ ...document })
             .then(() => true, refusedByValidator);
-        const rows = {
-          shared: (each: FieldName) => orm.shared.select(each).all(),
-          places: (each: FieldName) => orm.places.select(each).all(),
-        };
-        const readable = async (each: FieldName, text: string, root: keyof typeof rows) => {
-          await db.collection(root).deleteMany({});
-          await db.collection(root).insertOne({ [each]: text }, { bypassDocumentValidation: true });
-          return rows[root](each).then(
+        const readable = async (
+          collection: 'shared' | 'places',
+          document: Record<string, unknown>,
+          read: () => PromiseLike<unknown>,
+        ) => {
+          await db.collection(collection).deleteMany({});
+          await db
+            .collection(collection)
+            .insertOne({ ...document }, { bypassDocumentValidation: true });
+          return read().then(
             () => true,
             (error: unknown) => {
               if (
@@ -243,13 +245,26 @@ describe('the validator of a Time and a Duration', () => {
             await taken((each) => accepted({ inner: { [each]: text } })),
             await taken((each) => accepted({ kind: 'booked', [each]: text }, 'visits')),
             await taken((each) => accepted({ kind: 'booked', part: { [each]: text } }, 'visits')),
-            await taken((each) => readable(each, text, 'shared')),
-            await taken((each) => readable(each, text, 'places')),
+            await taken((each) =>
+              readable('shared', { [each]: text }, () => orm.shared.select(each).all()),
+            ),
+            await taken((each) =>
+              readable('places', { [each]: text }, () => orm.places.select(each).all()),
+            ),
+            await taken((each) => {
+              const list = `${each}List` as const;
+              return readable('places', { [list]: [text] }, () => orm.places.select(list).all());
+            }),
+            await taken((each) =>
+              readable('places', { inner: { [each]: text } }, () =>
+                orm.places.select('inner').all(),
+              ),
+            ),
           ];
         }
 
         expect(found).toEqual(
-          Object.fromEntries(CELLS.map(([text, fields]) => [text, Array(8).fill(fields)])),
+          Object.fromEntries(CELLS.map(([text, fields]) => [text, Array(10).fill(fields)])),
         );
         expect(await accepted({ time: null, temporal: null, duration: null })).toBe(true);
       }),
