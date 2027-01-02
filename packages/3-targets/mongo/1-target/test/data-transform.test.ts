@@ -246,7 +246,9 @@ describe('the check of a transform that inserts', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'MIGRATION.INVALID_OPERATION_ENTRY',
-        message: expect.stringContaining('"data_transform.add-depot" expects to find a document'),
+        message: expect.stringContaining(
+          '"data_transform.add-depot" runs only if its check finds a document',
+        ),
         fix: expect.stringContaining("expect: 'notExists'"),
       }),
     );
@@ -307,7 +309,9 @@ describe('the check of a transform that upserts', () => {
       expect.objectContaining({
         code: 'MIGRATION.INVALID_OPERATION_ENTRY',
         message: expect.stringContaining('is an upsert with the filter of the check'),
-        fix: expect.stringContaining("add expect: 'notExists' to the check"),
+        fix: expect.stringMatching(
+          /add expect: 'notExists' to the check.*To insert or update it, leave the check out/,
+        ),
       }),
     );
   });

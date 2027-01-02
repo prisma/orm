@@ -1048,17 +1048,17 @@ function isInBuilderCommand(operation: unknown, path: readonly string[]): boolea
   return path.includes('command') && BUILDER_COMMAND_KINDS.has(kind);
 }
 
-const WRITTEN_BY_8_0_1 =
+const UNREADABLE_QUERY_REASON =
   'Prisma 8.0.1 or earlier wrote this query of the query builder in a form that no release can apply, so no database has applied the migration';
 
-const WRITE_AGAIN: Advice = {
-  fix: `${WRITTEN_BY_8_0_1}. Run the migration's migration.ts with node, which writes the migration again. Then run this command again.`,
+const RERUN_MIGRATION_TS: Advice = {
+  fix: `${UNREADABLE_QUERY_REASON}. Run the migration's migration.ts with node, which writes ops.json again, and commit the result. Then run this command again.`,
   nextActions: [
     {
       kind: 'run-command',
-      label: 'Write the migration again',
+      label: 'Write ops.json again',
       command: 'node <migration folder>/migration.ts',
-      reason: `${WRITTEN_BY_8_0_1}.`,
+      reason: `${UNREADABLE_QUERY_REASON}.`,
     },
   ],
 };
@@ -1083,7 +1083,7 @@ function refusalOfOperation(
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
     ...(!ofExtension && isInBuilderCommand(operation, pathOfRefusal(error))
-      ? WRITE_AGAIN
+      ? RERUN_MIGRATION_TS
       : adviceOnRefusal(ofExtension)),
     meta: {
       ...innerMeta,

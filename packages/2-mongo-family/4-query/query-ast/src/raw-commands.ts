@@ -63,7 +63,7 @@ export class RawUpdateOneCommand extends MongoAstNode {
   readonly collection: string;
   readonly filter: Document;
   readonly update: Document | ReadonlyArray<Document>;
-  /** Set only when true, so that a command has one form in a migration's `ops.json`. */
+  /** Absent rather than `false`, so that the same update is always written the same way in `ops.json`. */
   declare readonly upsert?: true;
 
   constructor(
@@ -91,7 +91,7 @@ export class RawUpdateManyCommand extends MongoAstNode {
   readonly collection: string;
   readonly filter: Document;
   readonly update: Document | ReadonlyArray<Document>;
-  /** Set only when true, so that a command has one form in a migration's `ops.json`. */
+  /** Absent rather than `false`, so that the same update is always written the same way in `ops.json`. */
   declare readonly upsert?: true;
   declare readonly bypassDocumentValidation?: boolean;
 

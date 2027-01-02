@@ -60,8 +60,8 @@ function eachOf(map: Mapped): Mapped {
   };
 }
 
-/** Maps the values of a filter expression, which a check has as its filter: what its field filters compare with, and its literals. */
-function filterExpression(document: Mapped): Mapped {
+/** Maps the values in the `filter` of a check, which `ops.json` holds as a syntax tree: what each field filter compares with, and each literal. */
+function eachValueOfFilter(document: Mapped): Mapped {
   const node: Mapped = (value, path) => {
     if (Array.isArray(value)) return eachOf(node)(value, path);
     if (!isRecord(value)) return value;
@@ -79,7 +79,7 @@ function filterExpression(document: Mapped): Mapped {
 
 /** Maps every document of an operation, given as the factories build it or as `ops.json` holds it: the one list of the places an operation keeps documents in. */
 function mapDocuments<T>(operation: T, document: Mapped): T {
-  const filter = filterExpression(document);
+  const filter = eachValueOfFilter(document);
   const dmlCommand: Mapped = (command, path) =>
     mapMembers(command, path, {
       filter: document,
@@ -110,9 +110,10 @@ function isRawKind(kind: unknown): kind is RawMongoCommand['kind'] {
   return typeof kind === 'string' && kind.startsWith('raw');
 }
 
-/** Whether a query's command is one the query builder made, and not a copy of its members, which has lost the class that lowers it. */
+/** Whether the query builder made this command, which is not a raw one. A spread or JSON copy has the same members but not the class, so it can't be turned into a raw command. */
 function isBuilderCommand(command: unknown): command is AnyMongoCommand {
-  return isRecord(command) && !isPlainRecord(command) && typeof command['kind'] === 'string';
+  if (!isRecord(command) || isPlainRecord(command)) return false;
+  return typeof command['kind'] === 'string' && !isRawKind(command['kind']);
 }
 
 /**
@@ -440,7 +441,7 @@ function lostMarkerFix(refusal: ExtendedJsonRefusal): ExtendedJsonRefusal {
     : refusal;
 }
 
-/** Lowers the queries of `operation`, and maps its documents with what `toExtendedJson` makes of each, or refuses it. */
+/** Lowers the queries of `operation`, then replaces each document with what `use` returns for its Extended JSON. Throws if a document can't be stored. */
 function encodeDocuments<T>(
   operation: T,
   owner: string,

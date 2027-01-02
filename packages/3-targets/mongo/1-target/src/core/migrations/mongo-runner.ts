@@ -2009,28 +2009,29 @@ function isWriteConcernError(error: object): boolean {
   );
 }
 
-/** Whether the driver sent the write twice: the first try can have made the change although its answer was lost. */
+/** Whether the write can have been made although its answer was lost, as when the driver tried it twice. */
 function isRetryableWriteError(error: object): boolean {
   const labels: unknown = Reflect.get(error, 'errorLabels');
   return Array.isArray(labels) && labels.includes('RetryableWriteError');
 }
 
 /** What a failed write of a data transform left behind, and what a re-run does with it. */
-function afterFailedWrite(op: MongoDmlOperation, plan: MongoQueryPlan, error: object): string {
+function failedWriteText(op: MongoDmlOperation, plan: MongoQueryPlan, error: object): string {
+  const collection = plan.command.collection;
   switch (plan.command.kind) {
     case 'rawUpdateMany':
       return `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. ${updateRerunText(op, plan)}`;
     case 'rawInsertMany':
-      return `Documents inserted before the error stay. Delete them before you run the command again. ${
+      return `Documents inserted into collection ${collection} before the error stay. Delete them before you run the command again. ${
         op.postcheck.length === 0
           ? 'Without a check, a re-run inserts every document again, and those without a fixed _id are then stored twice.'
-          : 'A re-run skips the whole insert when its check finds one of them, and otherwise inserts every document again.'
+          : 'Otherwise a re-run skips the whole insert when its check finds one of them, and the missing documents are never inserted, or it inserts every document again.'
       }`;
     case 'rawDeleteMany':
       return 'Documents the delete removed before the error stay removed.';
     default:
       return isWriteConcernError(error) || isRetryableWriteError(error)
-        ? 'MongoDB may have made the change, because the error does not say that it did not. Look before you run the command again.'
+        ? `MongoDB may have made the change: the error does not rule it out. Check collection ${collection} before you run the command again.`
         : 'The query changed no document.';
   }
 }
@@ -2126,7 +2127,7 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
           {
-            why: `${afterFailedWrite(op, plan, error)} ${position.source === 'appMigration' ? `Fix what MongoDB names; when it comes from the ${plan.command.kind === 'rawUpdateMany' ? 'update' : "transform's query"}, change it in the migration's migration.ts; then run that migration.ts with node.` : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+            why: `${failedWriteText(op, plan, error)} ${position.source === 'appMigration' ? `Fix what MongoDB names; when it comes from the ${plan.command.kind === 'rawUpdateMany' ? 'update' : "transform's query"}, change it in the migration's migration.ts; then run that migration.ts with node.` : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
             meta: {
               operationId: op.id,
               mongoCode,

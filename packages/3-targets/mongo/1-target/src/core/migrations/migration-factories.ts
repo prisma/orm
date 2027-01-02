@@ -202,14 +202,14 @@ export function dataTransform(
     run,
     postcheck,
   });
-  refuseCheckAnInsertCannotMeet(operation);
+  refuseCheckThatSkipsInsert(operation);
   return operation;
 }
 
 /**
- * Refuses a check that expects to find a document, for a `run` that inserts into the collection the check reads. While nothing matches, the transform would be skipped, so it never inserts. That is certain only when the check does no more than match, and, for an upsert, matches with the upsert's own filter.
+ * Refuses a check that expects to find a document when `run` inserts into the collection the check reads: without such a document the transform is skipped, so it never inserts. Another check can be right, so this refuses only one that consists of `$match` and `$limit`, and for an upsert only one with the upsert's own filter.
  */
-function refuseCheckAnInsertCannotMeet(operation: MongoDmlOperation): void {
+function refuseCheckThatSkipsInsert(operation: MongoDmlOperation): void {
   const [check] = operation.precheck;
   const command = operation.run[0]?.command;
   if (check?.expect !== 'exists' || check.filter !== MATCH_ALL_FILTER) return;
@@ -223,19 +223,19 @@ function refuseCheckAnInsertCannotMeet(operation: MongoDmlOperation): void {
   const upserts =
     'upsert' in command &&
     command.upsert === true &&
-    canonicalize(matchesOf(source)) === canonicalize([command.filter]);
+    canonicalize(matchFiltersOf(source)) === canonicalize([command.filter]);
   if (!inserts && !upserts) return;
   throw mongoTargetError(
     'MIGRATION.INVALID_OPERATION_ENTRY',
-    `The check of operation "${operation.id}" expects to find a document while there is work to do, but its run ${inserts ? 'only inserts into the collection the check reads, so the transform would be skipped or fail' : 'is an upsert with the filter of the check, so the transform would be skipped whenever there is something to insert'}.`,
+    `Operation "${operation.id}" runs only if its check finds a document (expect: 'exists', the default), but its run ${inserts ? 'only inserts into the collection the check reads. So the transform is skipped while the document is missing, and fails otherwise' : 'is an upsert with the filter of the check. So the transform is skipped whenever there is something to insert'}.`,
     {
-      fix: `In migration.ts, ${inserts ? 'let the check find the document that run inserts, and add' : 'add'} expect: 'notExists' to the check${inserts ? '' : '. If you only want to change documents that exist, use updateOne instead'}. Then run the file again.`,
+      fix: `In migration.ts, ${inserts ? "let the check find the document that run inserts, and add expect: 'notExists' to the check" : "add expect: 'notExists' to the check, to insert the document only if it is missing. To insert or update it, leave the check out. To change only documents that exist, use updateOne instead"}. Then run the file again.`,
       meta: { context: 'dataTransform', operationId: operation.id },
     },
   );
 }
 
-function matchesOf(command: RawAggregateCommand): readonly unknown[] {
+function matchFiltersOf(command: RawAggregateCommand): readonly unknown[] {
   return command.pipeline.flatMap((stage) => ('$match' in stage ? [stage['$match']] : []));
 }
 

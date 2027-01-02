@@ -1179,10 +1179,10 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
 
   it('says that inserted documents stay, and what a re-run does with and without a check', async () => {
     expect(await whyOf(insert)).toMatch(
-      /^Documents inserted before the error stay\. Delete them before you run the command again\. Without a check, a re-run inserts every document again/,
+      /^Documents inserted into collection \w+ before the error stay\. Delete them before you run the command again\. Without a check, a re-run inserts every document again/,
     );
     expect(await whyOf(insert, { check: true })).toMatch(
-      /^Documents inserted before the error stay\..* A re-run skips the whole insert when its check finds one of them/,
+      /^Documents inserted into collection \w+ before the error stay\..* Otherwise a re-run skips the whole insert when its check finds one of them/,
     );
   });
 
@@ -1209,7 +1209,7 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
   ])('does not say so when MongoDB %s', async (_name, fields) => {
     const failure = Object.assign(new Error('failed'), fields);
     expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: failure })).toMatch(
-      /^MongoDB may have made the change/,
+      /^MongoDB may have made the change: .* Check collection \w+ before/,
     );
   });
 });

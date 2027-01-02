@@ -119,8 +119,8 @@ import { RawUpdateManyCommand, RawAggregateCommand } from '${mongoQueryAstModule
 `;
 }
 
-/** The imports of a Mongo `migration.ts` that writes its queries with the query builder, as `query`, over the `endContract` it imports. */
-export function mongoTypedQueryImports(): string {
+/** The imports a Mongo `migration.ts` needs to write queries with the query builder, and the line that defines `query`. The file must already import `endContract`. */
+export function mongoTypedQuerySetup(): string {
   return `import { acc, fn } from '@internal/mongo-query-builder';
 import mongoStatic, { contractFromJson } from '@internal/mongo/static';
 const { query } = mongoStatic({ contract: contractFromJson(endContract) });

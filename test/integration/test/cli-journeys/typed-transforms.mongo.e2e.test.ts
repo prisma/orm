@@ -1,9 +1,3 @@
-/**
- * A MongoDB data transform written with the typed query builder applies with `db migrate`.
- *
- * Each test writes a `migration.ts`, runs it to write `ops.json`, and applies it: every kind of write the builder has, a pipeline with stages, and a check.
- */
-
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -15,7 +9,7 @@ import {
   runMigrationPlan,
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
-import { mongoTypedQueryImports } from '../utils/journey-workspace-helpers';
+import { mongoTypedQuerySetup } from '../utils/journey-workspace-helpers';
 import {
   type MongoJourney,
   planAndMigrate,
@@ -39,7 +33,7 @@ ${fields}
 `;
 
 const HEADER = `import { ObjectId } from 'mongodb';
-${mongoTypedQueryImports()}const orders = query.from('orders');
+${mongoTypedQuerySetup()}const orders = query.from('orders');
 `;
 
 describe('Journeys (MongoDB): a data transform of the typed query builder', {
