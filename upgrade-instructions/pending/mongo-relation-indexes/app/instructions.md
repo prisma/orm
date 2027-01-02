@@ -58,8 +58,6 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
 
    This table is for managed collections, which is every collection unless the contract sets a control policy:
 
-   In a collection with a default collation, `getIndexes()` prints a `collation` with every option for each index. `db.getCollectionInfos({ name: 'posts' })` shows the collection's own. When the two are equal, the index has no collation of its own: count it as "no other options" in the table, and don't copy the collation into the schema. An index that is printed without a `collation` there has the `simple` one, which does count as another option.
-
    | What the database has | What to do |
    | --- | --- |
    | No index that begins with `authorId` | Nothing |
@@ -69,6 +67,8 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
    | The name `authorId_1`, but it does not serve the relation, such as a `sparse` index | Write it in the schema as it is, and add an index with a name of its own for the relation: `@@index([authorId], sparse: true)` and `@@index([authorId], map: "authorId_lookup")`. Or write only `index: false` on the relation. Don't rename it as step 1 says: that is for an index the old contract had. The migration would not drop this one, and would stop |
    | A longer index that would serve the relation, such as `{ authorId: 1, createdAt: -1 }`, or a hashed one, `{ authorId: 'hashed' }` | Write it in the schema with its keys and name. The relation then gets no index of its own. If you leave it out, the migration creates `authorId_1` beside it, which only costs space and writes |
    | Any other index under another name, such as a sparse `author_sparse` | Nothing. The migration creates `authorId_1` beside it |
+
+   In a collection with a default collation, `getIndexes()` prints a `collation` with every option for each index. `db.getCollectionInfos({ name: 'posts' })` shows the collection's own. When the two are equal, the index has no collation of its own: count it as "no other options" in the table, and don't copy the collation into the schema. An index that is printed without a `collation` there has the `simple` one, which does count as another option.
 
    After a change, emit again. The migration has a `createIndex` for each index you added to the schema, and `prisma db migrate` skips it when the database has that index. Without the change, a migration stops at an index that has the same name, or the same keys and options.
 
