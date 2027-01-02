@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 08:53 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 08:54 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 1 of 11 | 13 of 119 (10%) | `██▒▒▒▒▒▒░░░░░░░░░░░░` | 32 | 74 |
-| Upgrade path from Prisma 6 | 0 of 3 | 2 of 15 (13%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 6 | 7 |
+| Foundations and breaking changes | 1 of 11 | 13 of 122 (10%) | `██▒▒▒▒▒░░░░░░░░░░░░░` | 32 | 77 |
+| Upgrade path from Prisma 6 | 0 of 3 | 2 of 16 (12%) | `██▒▒▒▒▒▒▒▒░░░░░░░░░░` | 6 | 8 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **1 of 18** | **15 of 148 (10%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **39** | **94** |
+| **All streams** | **1 of 18** | **15 of 152 (9%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **39** | **98** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -26,8 +26,8 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | # | Progress | Project | Pull requests | Next |
 | --- | --- | --- | --- | --- |
 | 1.1 | 🔄 1/11 | [The contract records each collection's fields](https://linear.app/prisma-company/project/mongodb-ga-the-contract-records-each-collections-fields-6435286e24fd) | Merged: [#31628](https://github.com/prisma/orm/pull/31628)<br>In work: [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format, [#31647](https://github.com/prisma/orm/pull/31647) |
-| 1.2 | 🔄 2/15 | [Migration files hold every BSON value, and a stopped migration loses nothing](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | Merged: [#31624](https://github.com/prisma/orm/pull/31624), [#31704](https://github.com/prisma/orm/pull/31704)<br>In work: [#31646](https://github.com/prisma/orm/pull/31646), [#31657](https://github.com/prisma/orm/pull/31657), [#31660](https://github.com/prisma/orm/pull/31660), [#31696](https://github.com/prisma/orm/pull/31696), [#31700](https://github.com/prisma/orm/pull/31700), [#31702](https://github.com/prisma/orm/pull/31702) | [#31648](https://github.com/prisma/orm/pull/31648), which waits for unfinished indexes, then [#31646](https://github.com/prisma/orm/pull/31646), which signs after each migration. After that the same fault on MySQL, TML-4479, which is not counted here |
-| 1.3 | ⏳ 0/14 | [The pipeline builder encodes what it sends and decodes what it reads](https://linear.app/prisma-company/project/mongodb-ga-the-pipeline-builder-encodes-what-it-sends-and-decodes-what-e02e35693d0e) | Not started | Starts when 1.4 has settled the client API |
+| 1.2 | 🔄 2/17 | [Migration files hold every BSON value, and a stopped migration loses nothing](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | Merged: [#31624](https://github.com/prisma/orm/pull/31624), [#31704](https://github.com/prisma/orm/pull/31704)<br>In work: [#31646](https://github.com/prisma/orm/pull/31646), [#31657](https://github.com/prisma/orm/pull/31657), [#31660](https://github.com/prisma/orm/pull/31660), [#31696](https://github.com/prisma/orm/pull/31696), [#31700](https://github.com/prisma/orm/pull/31700), [#31702](https://github.com/prisma/orm/pull/31702) | [#31648](https://github.com/prisma/orm/pull/31648), which waits for unfinished indexes, then [#31646](https://github.com/prisma/orm/pull/31646), which signs after each migration. After that the same fault on MySQL, TML-4479, which is not counted here |
+| 1.3 | ⏳ 0/15 | [The pipeline builder encodes what it sends and decodes what it reads](https://linear.app/prisma-company/project/mongodb-ga-the-pipeline-builder-encodes-what-it-sends-and-decodes-what-e02e35693d0e) | Not started | Starts when 1.4 has settled the client API |
 | 1.4 | 🔄 1/17 | [The client's API agrees with PostgreSQL's](https://linear.app/prisma-company/project/mongodb-ga-the-clients-api-agrees-with-postgresqls-2ffc6c9beb9f) | Merged: [#31621](https://github.com/prisma/orm/pull/31621)<br>In work: [#31633](https://github.com/prisma/orm/pull/31633), [#31784](https://github.com/prisma/orm/pull/31784) | The client names, [#31633](https://github.com/prisma/orm/pull/31633), which can now take in [#31621](https://github.com/prisma/orm/pull/31621) |
 | 1.5 | ⏳ 0/8 | [Polymorphic models are production-ready](https://linear.app/prisma-company/project/mongodb-ga-polymorphic-models-are-production-ready-469a7a83e6de) | Not started | Starts after 1.1 and 1.4 |
 | 1.6 | 🔄 0/9 | [Reads tell the truth when a document differs from the contract](https://linear.app/prisma-company/project/mongodb-ga-reads-tell-the-truth-when-a-document-differs-from-the-b5d119db74fb) | In work: [#31620](https://github.com/prisma/orm/pull/31620) | [#31620](https://github.com/prisma/orm/pull/31620), which waited for [#31624](https://github.com/prisma/orm/pull/31624) |
@@ -43,7 +43,7 @@ Test: a real Prisma 6 application upgrades by following the guide.
 
 | # | Progress | Project | Pull requests | Next |
 | --- | --- | --- | --- | --- |
-| 2.1 | 🔄 2/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623), [#31629](https://github.com/prisma/orm/pull/31629)<br>In work: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | `onDelete` and `onUpdate`, [#31631](https://github.com/prisma/orm/pull/31631), after [#31640](https://github.com/prisma/orm/pull/31640) |
+| 2.1 | 🔄 2/10 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623), [#31629](https://github.com/prisma/orm/pull/31629)<br>In work: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | `onDelete` and `onUpdate`, [#31631](https://github.com/prisma/orm/pull/31631), after [#31640](https://github.com/prisma/orm/pull/31640) |
 | 2.2 | ⏳ 0/3 | [`contract print` writes a Prisma 8 schema from a Prisma 6 one](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | Not started | Starts when there is room on the build machine |
 | 2.3 | 🔄 0/3 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | In work: [#31647](https://github.com/prisma/orm/pull/31647) | Choose the application |
 
