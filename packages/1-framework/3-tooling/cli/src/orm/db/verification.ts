@@ -4,6 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   createControlStack,
   issueLabel,
+  issueOutcome,
   type SchemaDiffIssue,
   schemaIssuesWhy,
   type VerifyDatabaseSchemaResult,
@@ -308,6 +309,7 @@ export type SchemaDriftRecovery =
  * contract to describe the database is offered when some issue is not one the database may only
  * have stored in its own form, or there is none. An issue whose cause is
  * `in-progress` adds only the advice to wait; other issues still add their own actions.
+ * `db update` deletes what only the database has, so when an issue names such a thing, deciding whether it may go comes before the command.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
  * `db migrate` refuse the database until the database or a contract changes as its refusal says.
  */
@@ -341,8 +343,17 @@ export function schemaDriftNextActions(inputs: {
   const other =
     issues.length === 0 ||
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
+  const losesUndeclared =
+    recovery.kind === 'db-update' && issues.some((issue) => issueOutcome(issue) === 'not-expected');
   return [
     ...wait,
+    ...(losesUndeclared
+      ? [
+          chooseAction(
+            `Decide first whether what only the database has may be deleted, because db update deletes it${verb === 'verify' ? '. To keep it without a change, verify without --strict' : ''}`,
+          ),
+        ]
+      : []),
     ...(storedForm
       ? [
           chooseAction(
@@ -353,7 +364,9 @@ export function schemaDriftNextActions(inputs: {
     ...(recovery.kind === 'db-update'
       ? [
           runCommandAction(
-            `Change the database to match the contract, then ${verb} again`,
+            losesUndeclared
+              ? `If it may be deleted, change the database to match the contract, then ${verb} again`
+              : `Change the database to match the contract, then ${verb} again`,
             cliCommand(
               inputs.invocation,
               'db update',

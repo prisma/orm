@@ -58,6 +58,15 @@ const dbUpdate = (verb: string, command = '{bin} db update') => ({
   label: `Change the database to match the contract, then ${verb} again`,
   command,
 });
+const decideFirst = (advice: string) => ({
+  kind: 'user-choice',
+  label: `Decide first whether what only the database has may be deleted, because db update deletes it${advice}`,
+});
+const WITHOUT_STRICT = '. To keep it without a change, verify without --strict';
+const dbUpdateIfItMayGo = (verb: string) => ({
+  ...dbUpdate(verb),
+  label: `If it may be deleted, change the database to match the contract, then ${verb} again`,
+});
 const describeOtherIssues = (retry: string) => ({
   kind: 'user-choice',
   label: `Or, for the other issues, change the contract source to describe the database as it is, re-run contract emit, then ${retry}`,
@@ -279,6 +288,44 @@ describe('schemaDriftNextActions', () => {
     });
   });
 
+  describe('something that only the database has', () => {
+    const actions = (
+      verb: 'sign' | 'verify',
+      issues: readonly SchemaDiffIssue[],
+      recovery: Parameters<typeof schemaDriftNextActions>[0]['recovery'] = BY_DB_UPDATE,
+    ) =>
+      schemaDriftNextActions({
+        invocation: undefined,
+        verb,
+        contractRef: undefined,
+        recovery,
+        databaseRefused: false,
+        issues,
+      });
+
+    it.each([
+      { verb: 'verify', advice: WITHOUT_STRICT },
+      { verb: 'sign', advice: '' },
+    ] as const)(
+      'asks whether it may be deleted before it offers db update, for db $verb',
+      ({ verb, advice }) => {
+        const expected = [
+          decideFirst(advice),
+          dbUpdateIfItMayGo(verb),
+          describeDatabase(`${verb} again`),
+        ];
+        expect(actions(verb, [extra])).toEqual(expected);
+        expect(actions(verb, [differs, extra])).toEqual(expected);
+      },
+    );
+
+    it('changes nothing where db update is not offered', () => {
+      expect(actions('sign', [extra], BY_MIGRATIONS)).toEqual(
+        actions('sign', [plain], BY_MIGRATIONS),
+      );
+    });
+  });
+
   describe('something that the database is still working on', () => {
     const actions = (
       issues: readonly SchemaDiffIssue[],
@@ -331,7 +378,8 @@ describe('schemaDriftNextActions', () => {
     it('offers to wait, and the actions for something that the contract does not have beside it', () => {
       expect(actions([inProgress, extra])).toEqual([
         waitForDatabase('verify'),
-        dbUpdate('verify'),
+        decideFirst(WITHOUT_STRICT),
+        dbUpdateIfItMayGo('verify'),
         describeOtherIssues('verify again'),
       ]);
     });

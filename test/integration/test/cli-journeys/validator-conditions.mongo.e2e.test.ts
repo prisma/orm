@@ -218,6 +218,9 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       const strict = await runDbVerify(ctx, ['--strict']);
       expect(strict.exitCode, outputOf(strict)).not.toBe(0);
       for (const path of paths) expect(outputOf(strict)).toContain(`${path}. Somebody added`);
+      expect(outputOf(strict).replace(/\s+/g, ' ')).toContain(
+        'Decide first whether what only the database has may be deleted',
+      );
 
       const initialized = await runDbInit(ctx);
       expect(initialized.exitCode === 0, outputOf(initialized)).toBe(beside);
