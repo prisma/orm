@@ -123,6 +123,7 @@ const REWRITE_OPTIONS = [
   'path',
   'from',
   'to',
+  'via',
   'list',
   'value',
   'required',
@@ -436,6 +437,10 @@ export interface CastFieldOptions {
   readonly from: readonly string[];
   /** The BSON type `$convert` casts the field to. */
   readonly to: string;
+  /**
+   * The number type that Prisma wrote in the field, when another program may have stored its numbers as the other types in `from`. Each number is converted to it first, so that it gets the result the same number has when Prisma wrote it, and it alone says whether the cast keeps every value. A number that this type can't hold is left as it is.
+   */
+  readonly via?: string;
   /** Whether the field is a list, whose elements are cast one by one. */
   readonly list?: boolean;
   readonly filter?: Document;
@@ -495,16 +500,32 @@ function documentsToCast(field: string, to: string, options: CastFieldOptions): 
   return options.filter === undefined ? condition : { $and: [options.filter, condition] };
 }
 
-function castExpression(field: string, to: string, list: boolean): Document {
-  return list
+function castValue(input: string, to: string, via: string | undefined): Document {
+  if (via === undefined) return { $convert: { input, to } };
+  return {
+    $let: {
+      vars: { number: { $convert: { input, to: via, onError: input } } },
+      in: {
+        $cond: [{ $eq: ['$$number', input] }, { $convert: { input: '$$number', to } }, input],
+      },
+    },
+  };
+}
+
+function castExpression(
+  field: string,
+  to: string,
+  { list, via }: Pick<CastFieldOptions, 'list' | 'via'>,
+): Document {
+  return list === true
     ? {
         $map: {
           input: `$${field}`,
           as: 'value',
-          in: { $convert: { input: '$$value', to } },
+          in: castValue('$$value', to, via),
         },
       }
-    : { $convert: { input: `$${field}`, to } };
+    : castValue(`$${field}`, to, via);
 }
 
 /**
@@ -527,12 +548,13 @@ export function castField(options: CastFieldOptions): MongoDmlOperation {
   const listOf = (types: string) => (stored.list === true ? `list of ${types}` : types);
   const id = `field.${collectionName}.${field}.cast(${to})${idSuffix(filter)}`;
   const toCast = documentsToCast(field, to, stored);
+  const written = stored.via === undefined ? stored.from : [stored.via];
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'cast', collection: collectionName, field, to } },
-    label: `Cast field ${field} in collection ${collectionName}${stored.from.length === 0 ? '' : ` from ${listOf(stored.from.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
+    label: `Cast field ${field} in collection ${collectionName}${stored.from.length === 0 ? '' : ` from ${listOf(written.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
     operationClass:
-      stored.from.length > 0 && stored.from.every((from) => convertKeepsEveryValue(from, to))
+      written.length > 0 && written.every((from) => convertKeepsEveryValue(from, to))
         ? 'widening'
         : 'destructive',
     name: id,
@@ -543,7 +565,7 @@ export function castField(options: CastFieldOptions): MongoDmlOperation {
         new RawUpdateManyCommand(
           collectionName,
           toCast,
-          [{ $set: { [field]: castExpression(field, to, stored.list === true) } }],
+          [{ $set: { [field]: castExpression(field, to, stored) } }],
           { bypassDocumentValidation: true },
         ),
       ),

@@ -31,6 +31,10 @@ const KEEPS_EVERY_VALUE: Readonly<Record<string, ReadonlySet<string>>> = {
   long: new Set(['decimal']),
 };
 
+export function isNumberType(type: string): boolean {
+  return NUMBERS.some((number) => number === type);
+}
+
 export function isConvertTarget(to: string): boolean {
   return Object.hasOwn(CASTS_FROM, to);
 }

@@ -18,12 +18,14 @@ import {
   castUnchanged,
   dateTimeStoredText,
   decimalTextEqualityKey,
+  INT32_RANGE,
   isoDateStringText,
   readJsonBoolean,
   readJsonFloat,
   readJsonString,
   refuseJsonValue,
   refuseWrongShape,
+  SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
 import { type MongoTemporaryValue, mongoDataType } from '@internal/mongo-contract/data-type';
 import {
@@ -194,14 +196,27 @@ function storedStringDataType(
     casts: { [mongoString.id]: fromString },
   });
 }
+
+const WHOLE_32_BIT = {
+  whole: true,
+  minimum: INT32_RANGE.min,
+  maximum: INT32_RANGE.max,
+} as const;
+const SAFE_RANGE = { minimum: SAFE_INTEGER_RANGE.min, maximum: SAFE_INTEGER_RANGE.max } as const;
+
 export const mongoInt32 = mongoDataType('mongo/int32', {
   read: (json) => readInt32Json('mongo/int32', json),
   bsonTypes: ['int'],
+  accepts: [
+    { bsonType: 'long', ...WHOLE_32_BIT },
+    { bsonType: 'double', ...WHOLE_32_BIT },
+  ],
   temporaryValue: { expression: 0, text: '0' },
 });
 export const mongoInt64 = mongoDataType('mongo/int64', {
   read: (json) => readInt64Json('mongo/int64', json),
   bsonTypes: ['long'],
+  accepts: [{ bsonType: 'int' }, { bsonType: 'double', whole: true, ...SAFE_RANGE }],
   temporaryValue: { expression: { $toLong: 0 }, text: '0' },
   casts: { [mongoInt32.id]: asNumeralText },
 });
@@ -219,6 +234,7 @@ export const mongoDouble = mongoDataType('mongo/double', {
     return json;
   },
   bsonTypes: ['double'],
+  accepts: [{ bsonType: 'int' }, { bsonType: 'long', ...SAFE_RANGE }],
   temporaryValue: { expression: { $toDouble: 0 }, text: '0' },
   casts: { [mongoInt32.id]: asFloat, [mongoInt64.id]: asFloat, [mongoDecimal128.id]: asFloat },
 });

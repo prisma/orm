@@ -1,4 +1,5 @@
 import type { NonExhaustive } from '@internal/utils/types';
+import type { MongoAcceptedValues } from './mongo-data-type';
 
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
@@ -188,4 +189,52 @@ export function propertyBsonTypesOf(schema: unknown): readonly string[] {
   return names
     .filter((name): name is string => typeof name === 'string')
     .flatMap((name) => (name === 'number' ? NUMBER_TYPES : [name]));
+}
+
+/** The values a property schema allows: the BSON types that Prisma writes, `null` among them, and what the schema accepts beside them. */
+export interface PropertyValues {
+  readonly written: readonly string[];
+  readonly accepted: readonly MongoAcceptedValues[];
+}
+
+const ACCEPTING_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set(['bsonType', 'anyOf', 'enum']);
+const ACCEPTED_VALUES_KEYWORDS: ReadonlySet<string> = new Set([
+  'bsonType',
+  'minimum',
+  'maximum',
+  'multipleOf',
+]);
+
+function hasOnly(schema: Record<string, unknown>, keywords: ReadonlySet<string>): boolean {
+  return Object.keys(schema).every((keyword) => keywords.has(keyword));
+}
+
+/**
+ * The values a scalar's property schema allows; `undefined` when it has an `anyOf` that the derived validator doesn't write for a scalar. The first branch of a derived `anyOf` names the BSON types that Prisma writes, which tells two data types apart that accept the same BSON types.
+ */
+export function propertyValuesOf(schema: unknown): PropertyValues | undefined {
+  if (!isRecord(schema) || !Object.hasOwn(schema, 'anyOf')) {
+    return { written: propertyBsonTypesOf(schema), accepted: [] };
+  }
+  const [written, ...others] = records(schema['anyOf']);
+  if (
+    written === undefined ||
+    !hasOnly(schema, ACCEPTING_SCHEMA_KEYWORDS) ||
+    !hasOnly(written, new Set(['bsonType'])) ||
+    !others.every((branch) => hasOnly(branch, ACCEPTED_VALUES_KEYWORDS))
+  ) {
+    return undefined;
+  }
+  return {
+    written: propertyBsonTypesOf(written),
+    accepted: others.flatMap((branch) => {
+      const { minimum, maximum, multipleOf } = branch;
+      return propertyBsonTypesOf(branch).map((bsonType) => ({
+        bsonType,
+        ...(typeof minimum === 'number' ? { minimum } : {}),
+        ...(typeof maximum === 'number' ? { maximum } : {}),
+        ...(multipleOf === 1 ? { whole: true as const } : {}),
+      }));
+    }),
+  };
 }

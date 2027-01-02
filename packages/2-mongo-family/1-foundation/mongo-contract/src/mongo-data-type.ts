@@ -25,14 +25,27 @@ export interface MongoTemporaryValue {
   readonly text: string;
 }
 
+/**
+ * Values that a field of a data type accepts from another program beside the BSON types that Prisma writes: those of `bsonType` in the range and, with `whole`, without a fraction. The data type holds each of them exactly, and its codecs read it.
+ */
+export interface MongoAcceptedValues {
+  readonly bsonType: string;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly whole?: true;
+}
+
 export type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> =
   DataTypeSpec<Params> & {
     readonly bsonTypes: readonly string[];
+    readonly accepts?: readonly MongoAcceptedValues[];
     readonly temporaryValue?: MongoTemporaryValue;
   };
 
 export interface MongoDataTypeFacts {
+  /** The BSON types that Prisma writes. */
   readonly bsonTypes: readonly string[];
+  readonly accepts?: readonly MongoAcceptedValues[];
   readonly temporaryValue?: MongoTemporaryValue;
 }
 
@@ -44,10 +57,14 @@ export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
   id: string,
   spec: MongoDataTypeSpec<Params>,
 ): MongoDataType {
-  const { bsonTypes, temporaryValue } = spec;
+  const { bsonTypes, accepts, temporaryValue } = spec;
   return {
     ...dataType(id, spec),
-    mongo: { bsonTypes: [...bsonTypes], ...ifDefined('temporaryValue', temporaryValue) },
+    mongo: {
+      bsonTypes: [...bsonTypes],
+      ...ifDefined('accepts', accepts),
+      ...ifDefined('temporaryValue', temporaryValue),
+    },
   };
 }
 
@@ -65,6 +82,15 @@ export function bsonTypesOfCodec(
 ): readonly string[] | undefined {
   const type = dataTypeOfCodec(codecId, lookups);
   return type !== undefined && isMongoDataType(type) ? type.mongo.bsonTypes : undefined;
+}
+
+/** The values beside {@link bsonTypesOfCodec} that a field of the codec `codecId` accepts. */
+export function acceptedValuesOfCodec(
+  codecId: string,
+  lookups: TypeLookups,
+): readonly MongoAcceptedValues[] {
+  const type = dataTypeOfCodec(codecId, lookups);
+  return type !== undefined && isMongoDataType(type) ? (type.mongo.accepts ?? []) : [];
 }
 
 /** The temporary value of the data type the codec `codecId` represents, when it has one. */
