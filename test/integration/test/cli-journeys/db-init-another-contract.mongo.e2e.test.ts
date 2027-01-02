@@ -140,7 +140,7 @@ describe('MongoDB: db init on a database signed with another contract', () => {
 
       const run = await runDbInit(journey.ctx, ['--json']);
       expect(run.exitCode).toBe(2);
-      expect(engineError(run).code).toBe('MIGRATION.PLANNING_FAILED');
+      expect(engineError(run)?.code).toBe('MIGRATION.PLANNING_FAILED');
       expect(run.stdout).not.toContain('CONTRACT.SIGNATURE_MISMATCH');
 
       const update = await runDbUpdate(journey.ctx, ['--no-interactive']);
