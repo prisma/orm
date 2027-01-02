@@ -1213,7 +1213,7 @@ function byHandAdvice(collection: string, source: OperationSource): string {
     source === 'appMigration'
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { <field>: "" } } in place of { $set: … }.`;
 }
 
 const ANY_VALUE = canonicalize({});
