@@ -39,6 +39,7 @@
     {"n": 31630, "what": "Our published types don't depend on the driver version"}
   ],
   "other": [
+    {"what": "**May `ContractSourceDiagnostic` in `packages/1-framework` get the optional field `nextActions`?** A warning or an error about a schema then also carries its advice in `contract emit --json`, as ADR 239 asks. The type `NextAction` exists already, and nothing in it is particular to a database. Steward objects to #31631 without it. I would say yes", "urgency": "Now: #31631 waits for it, and #31644 follows"},
     {"what": "**Ask Steward to evaluate #31647,** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished", "urgency": "Now: nothing else is left on it, and #31650 waits for it"},
     {"what": "**A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it", "urgency": "Soon: it holds up each review"}
   ]
