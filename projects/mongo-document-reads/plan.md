@@ -23,7 +23,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 2. Relations
 
-Two pull requests since 2027-01-02, because nobody needs both changes to get one of them. 2a has criterion 7 and TML-4512, and its spec stands in a comment on its pull request. 2b has the rest of this section.
+Two pull requests since 2027-01-02, because nobody needs both changes to get one of them. 2a has criterion 7 and TML-4512, and its spec stands in a comment on its pull request. The upgrade guide, which the Prisma 6 reader project writes, has to say what the `?` does to the Prisma 6 application that still runs: only the type of its client changes, and deleting an author with posts still fails with P2014. 2b has the rest of this section.
 
 - **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-4512, TML-4454 and TML-3245.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
