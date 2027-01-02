@@ -66,14 +66,20 @@ Without this, the application gets `undefined` for a required list, or the numbe
 | An `int`, a `long` or a `double` for a field of another of these types | gives the number, if the field's type holds it exactly |
 | A `decimal` for another number type, or another number type for a `Decimal` | fails |
 | Any other value that the field's codec doesn't hold | fails |
+| `09:30`, or another spelling of a time than `09:30:00.000`, for a `Time` | fails[^POS-27083] |
 | A value that isn't a member of the field's enum | fails |
+
+[^POS-27083]: **POS-27083.** A MongoDB read of a `Time` must fail if the stored text isn't in the form that Prisma writes, `09:30:00.000`. *Applies to:* Every read that checks a value, also in a collection without a validator. Not a value that an application passes to the ORM client, which converts `09:30`.
 
 - **The codec decides about a value,** in its `fromWire`. The codecs of Prisma refuse what their type doesn't hold. An extension's codec that doesn't refuse returns the wrong value.
 - **Numbers.** MongoDB compares numbers by value, so a filter for the value that was read finds the document. An `Int` refuses a fraction and a number outside its range, because nothing is rounded. MongoDB compares a `decimal` by value, too, but accepting it can be added later, and refusing it later can't.
+- **Times.** Prisma stores a `Time` as `09:30:00.000`, and MongoDB compares it as text, so a filter for that time doesn't find a stored `09:30`. The error shows the form that the field stores. An application may still pass `'09:30'` to the ORM client, which stores `09:30:00.000`. A `Duration` is stored as it was written, so a read accepts every ISO 8601 duration.
 - **`null` in a required `Json` or `Bson` field** fails although the type holds `null`, because a write refuses it there. In a list, a write accepts it.
 - **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants [isn't checked yet](#not-reached-yet).
 - **A dotted key in `addFields`** such as `'homes.label'`. The list `homes` is decoded and checked, as without the stage. Where it is missing, MongoDB creates one document in its place, and the read fails, because the row type says that `homes` is a list.
 - **A codec that the client lacks.** A query whose result has such a field fails with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent. If the check came when the document is read, an update would be stored and the call would fail, and a retry would count twice.
+
+[^POS-27083]
 
 ### A list that Prisma 6 left out
 

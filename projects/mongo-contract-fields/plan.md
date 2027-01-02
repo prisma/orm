@@ -22,7 +22,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | After GA |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | In review, #31647 |
 | B3.1 | A number field accepts every number that Prisma reads from it | TML-4753 | B1, #31620 | In progress |
-| B3.2 | Patterns for `Time` and `Duration` | TML-3821 | B3.1 | Not started |
+| B3.2 | Patterns for `Time` and `Duration` | TML-3821 | B3.1 | In progress |
 | B3.3 | The order of variants, and `null` for an embedded model | TML-4003 | B3.1 | Not started |
 | B3.4 | No validator on a time series | TML-4131 | B3.1 | Not started |
 | B3.5 | A changed number of root models, and the advice for a rename | TML-4155 | B3.1 | Not started |

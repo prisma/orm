@@ -550,6 +550,23 @@ export const mileage = mongoDataType('acme/mileage', {
 
 [ADR 367](../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md) says how the validator writes this, and why.
 
+**`textForm` names the form of a text.** If a type is stored as a string and its codecs don't read every string, declare which texts fit. Then MongoDB refuses any other when it is written, and not only Prisma when it is read:
+
+```ts
+export const airportCode = mongoDataType('acme/airport-code', {
+  read: readAirportCode,
+  bsonTypes: ['string'],
+  textForm: { pattern: '^[A-Z]{3}$(?!\\n)', example: 'FRA' },
+});
+```
+
+- **Every text that `toWire` of a codec writes must match the pattern, and `fromWire` must read every text that matches.** Nothing checks that for you, so compare the two in a test.
+- **The `example` is shown to people** in place of the pattern, such as when a stored document stops a migration.
+- **End the pattern in `$(?!\n)`.** In MongoDB, `$` also matches before a final line break, so `^[A-Z]{3}$` accepts `"FRA\n"`.
+- **Try the pattern on a MongoDB server.** JavaScript compiles it with the flag `u` when `mongoDataType` is called, but MongoDB has another engine for regular expressions, and can refuse it or read it in another way.
+- **The text of the pattern is in the storage hash,** as what a type accepts is. So write it out as a fixed text. A change to one character gives the users of your extension a new hash and a validator update.
+- **A type with `textForm` can't have `accepts`,** and its `bsonTypes` are exactly `['string']`. A wrong declaration is refused with `CONTRACT.DATA_TYPE_TEXT_FORM_INVALID`, and the message says what to write instead.
+
 ## The data type a codec represents
 
 Every codec descriptor names the data type it is one representation of. A data type is a stored type made first-class — `pg/int8`, `sqlite/text`, `pgvector/vector` — owned by the pack that registers it. It reads and constructs every value of the type, in the one JSON form `contract.json` stores, and it declares the casts that say which other types' values it takes. `dataType` is abstract on `CodecDescriptorImpl` and on the target-owned bases, so a descriptor that names no data type does not compile, and one that names a type no pack in the assembled stack registers is an assembly error.

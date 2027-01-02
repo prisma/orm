@@ -612,6 +612,10 @@ A string given where a data type id belongs is not `owner/name` in lower case, o
 
 A data type declares a cast from a type no contract source can write, so the cast could never be exercised. Raised while checking the assembled data types. Payload: `dataType`, `source`, `contributedBy`. Also raised when a type constructor has a value argument (`{ kind: 'value', dataType }`) whose data type no contract source can write, itself or through a type it casts from, so no schema could give the argument. Payload: `dataType`, `contributedBy`.
 
+### CONTRACT.DATA_TYPE_TEXT_FORM_INVALID
+
+A MongoDB data type declares in `textForm` a form that no field can use: `Data type "<id>" declares "textForm" wrongly: <what is wrong and what to write>`. Its `bsonTypes` aren't exactly `string`; it also has `accepts`; JavaScript can't compile the `pattern`; or the `example` doesn't match it. Raised by `mongoDataType()` while the data type is declared. Change the declaration as the message says. Payload: `dataType`.
+
 ### CONTRACT.DATA_TYPE_UNREGISTERED
 
 Something names a data type that no component in the stack registers: a codec's `dataType`, an authoring entry's key, a type its number classifier returns, a type a cast takes values of, or the data type of a type constructor's value argument. Raised while checking the assembled data types. Payload: `dataType`, `contributedBy`. Also raised while a SQL contract is authored, when a column's codec is registered but the data type it represents is not, so the column's database type cannot be named. List the pack that declares the data type, usually the pack that provides the codec. Payload (meta): `codecId`, `dataType`. Also raised when a PostgreSQL adapter is built with a codec whose data type is not passed beside it (`createPostgresAdapter` without the codec's type in `dataTypes`, or an extension that contributes codecs without their `dataTypes`), because a parameter of that codec could not be cast. Payload (meta): `codecId`, `dataType`.
