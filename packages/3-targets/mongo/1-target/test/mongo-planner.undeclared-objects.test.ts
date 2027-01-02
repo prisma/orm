@@ -178,16 +178,16 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
 
     it('an option that the contract does not declare and MongoDB cannot remove', () => {
       expect(refusedSummaries(plainContract(), liveWith({ capped: { size: 4096 } }))).toEqual([
-        "Cannot change collection option 'capped' on users",
+        'Cannot change collection option \'capped\' on users: from {"size":4096} to unset',
       ]);
     });
 
     it.each([
-      ['differs', liveWith({ collation: { locale: 'de' } })],
-      ['is missing', new MongoSchemaCollection({ name: 'users' })],
-    ])('a declared option that %s', (_name, live) => {
+      ['differs', liveWith({ collation: { locale: 'de' } }), 'locale from "de" to "en"'],
+      ['is missing', new MongoSchemaCollection({ name: 'users' }), 'from unset to {"locale":"en"}'],
+    ])('a declared option that %s', (_name, live, change) => {
       expect(refusedSummaries(plainContract({ locale: 'en' }), live)).toEqual([
-        "Cannot change collection option 'collation' on users",
+        `Cannot change collection option 'collation' on users: ${change}`,
       ]);
     });
 

@@ -43,17 +43,18 @@ function whyOf(
 /**
  * A runner failure as the CLI reports it: the runner's code, message, why and meta, and the failure
  * itself as `cause`, with the CLI's advice: each way out as a next action, and all of them as `fix`
- * prose. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
+ * prose, which `adviceProse` writes. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
  */
 export function runnerFailureError(
   failure: MigrationRunnerFailure,
   advice: RunnerAdvice,
   facts: Pick<RunnerFailureFacts, 'prismaContractSpaceApplied'> = {},
+  adviceProse: (advice: RunnerAdvice) => string = adviceText,
 ): CliStructuredError {
   const prismaContractSpaceApplied = facts.prismaContractSpaceApplied === true;
   return new ActionableCliError(failure.code, failure.message, {
     ...ifDefined('why', whyOf(failure, prismaContractSpaceApplied)),
-    ...(advice.length === 0 ? {} : { fix: adviceText(advice) }),
+    ...(advice.length === 0 ? {} : { fix: adviceProse(advice) }),
     nextActions: advice,
     meta: prismaContractSpaceApplied
       ? { ...failure.meta, prismaContractSpaceApplied }

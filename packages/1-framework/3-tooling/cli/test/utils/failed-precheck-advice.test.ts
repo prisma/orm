@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dbInitError, dbUpdateError, migrateError } from './runner-failure-errors';
+import { dbUpdateError, migrateError } from './runner-failure-errors';
 
 const PROJECT = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -96,21 +96,6 @@ describe('the advice for a check that fails before an operation runs', () => {
       'Before operation index.Item.Item_state_idx runs, it checks: collection items does not exist. That check failed on this database.',
       'Before operation index.Item.Item_state_idx runs, it checks: ensure no NULL values in "note". That check failed on this database.',
     ]);
-  });
-
-  it('on db init, points to db sign', () => {
-    const error = dbInitError(
-      {
-        ...runnerFailed,
-        conflicts: undefined,
-        failedPrecheck: failedPrecheck('ensure index "Item_state_idx" does not exist', false),
-      },
-      PROJECT,
-    );
-
-    expect(error.fix).toBe(
-      'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead.',
-    );
   });
 
   it('on db update, explains the check that failed', () => {

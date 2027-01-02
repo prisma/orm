@@ -11,10 +11,19 @@ import {
   errorExtensionPathUnreachable,
   type UnplannableExtensionSpace,
 } from '../../utils/extension-path-failure';
+import { signatureStateOf } from '../../utils/first-contract';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { CliInvocation } from '../../utils/printed-command';
 import type { StatementText } from '../statements/statement-text';
 import type { MigrationPlanArguments } from './plan-arguments';
+
+/** What the advice of `db init` on the `db` ref depends on. */
+export function hasMigrationsOrDbRef({
+  packages,
+  refs,
+}: Pick<ContractSpaceAggregate['app'], 'packages' | 'refs'>): boolean {
+  return packages.length > 0 || refs['db'] !== undefined;
+}
 
 /** The error `db init` or `db update` reports when the aggregate planner fails. */
 export function mapPlannerError(
@@ -30,13 +39,20 @@ export function mapPlannerError(
     readonly resolved: readonly ResolvedMigrationStatement[];
     /** The target whose planner refused, as the config names it. */
     readonly targetId: string;
+    /** Whether the family has `contract infer`, for the advice of `db init`. */
+    readonly familyInfersContract: boolean;
   },
 ): CliStructuredError {
   if (error.kind === 'planFromDiffFailed') {
     return context.action === 'dbInit'
       ? dbInitPlanningFailedError(error.conflicts, {
-          migrationPlanOrigin: context.migrationPlan.from,
           invocation: context.invocation,
+          familyInfersContract: context.familyInfersContract,
+          signatureState: signatureStateOf(
+            context.signatureRows.get(context.aggregate.app.spaceId)?.storageHash,
+            context.aggregate.app.contract().storage.storageHash,
+          ),
+          hasMigrationsOrDbRef: hasMigrationsOrDbRef(context.aggregate.app),
           targetId: context.targetId,
         })
       : planningRefusedError(error.conflicts, {

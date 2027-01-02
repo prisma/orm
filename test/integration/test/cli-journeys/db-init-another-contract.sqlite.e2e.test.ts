@@ -3,14 +3,16 @@
  * dry run and in a run, because the data of a renamed table or column stays under the old name.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
+import { commandsOf, expectNoAdviceToChangeTheDatabase, runStep } from '../utils/db-init-advice';
 import {
   type EngineCommandResult,
   engineDiagnosticCodes,
+  engineError,
   type JourneyContext,
   parseJsonOutput,
   runContractEmit,
@@ -158,6 +160,32 @@ withTempDir(({ createTempDir }) => {
         expectPassed(await runDbSign(ctx), 'db sign');
         const last = expectPassed(await runMigrate(ctx, ['--json']), 'db migrate after db sign');
         expect(migrationDirNames(last)).toEqual([]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'on a conflict of the first contract, leads to db sign, also if contract infer cannot help',
+      async () => {
+        const ctx = setup(createTempDir);
+        query(ctx, 'CREATE TABLE "user" (id INTEGER NOT NULL PRIMARY KEY, name INTEGER)');
+        await useSchema(ctx, userSchema(NAME_FIELD));
+
+        const refused = await runDbInit(ctx, ['--json']);
+        const [edit, infer = '', emit, sign = ''] = commandsOf(refused);
+        expect([edit, emit, sign], refused.stdout).toEqual([
+          'edit-file',
+          'contract emit',
+          'db sign',
+        ]);
+        expectNoAdviceToChangeTheDatabase(refused);
+
+        const inferred = await runStep(ctx, `${infer} --json`);
+        expect(engineError(inferred)?.code).toBe('CONTRACT.INFER_UNSUPPORTED');
+        expect(existsSync(join(ctx.testDir, 'database-contract.psl'))).toBe(false);
+
+        await useSchema(ctx, userSchema('name Int?'));
+        expectPassed(await runStep(ctx, sign), 'db sign');
       },
       timeouts.spinUpPpgDev,
     );
