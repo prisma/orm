@@ -352,6 +352,18 @@
               }
             },
             "posts": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "ownerId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "ownerId_1"
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -419,7 +431,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "7fa896b3419789e6e71df6d83adb5c6bda1a47ef7f1433cdb749481f90756809"
+    "storageHash": "09d770b755a0a95c3570f52c9af77bd85ffa46b464dab10ef31479fca6d71bef"
   },
   "requiredCapabilities": [],
   "extensions": {},
