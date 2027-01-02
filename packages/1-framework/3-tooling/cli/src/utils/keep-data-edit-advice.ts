@@ -101,7 +101,7 @@ export function dbUpdateStorageDropAdvice(
   migrationPlan: MigrationPlanArguments,
 ): readonly string[] {
   return [
-    'Data that no model of the origin contract stores can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.',
+    'No model of the origin contract stores this data. It can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.',
     migrationInsteadOfUpdate(invocation, migrationPlan).replaceAll('{bin}', 'prisma'),
   ];
 }
@@ -118,10 +118,13 @@ function migrationInsteadOfUpdate(
   const instead = 'To keep it where it is, use a migration instead of db update';
   switch (way.kind) {
     case 'at-target':
-      return 'To keep it where it is, leave out db update: the database is already signed with the contract that this run goes to.';
+      return "To keep it where it is, don't run db update: the database is already signed with the contract that this run goes to.";
     case 'on-disk':
       return `${instead}: the migrations on disk already lead to the contract. Check with \`${way.apply} --dry-run\` that they do not delete it, and then run \`${way.apply}\`.`;
     case 'none':
+      if (migrationPlan.to.kind === 'none' && migrationPlan.from.kind !== 'none') {
+        return `${instead}. None can be planned to the contract that this run goes to: ${way.reason}.`;
+      }
       return migrationPlan.from.kind === 'none'
         ? `${instead}. None can start from this database yet: ${way.reason}. What to do first: ${KEEP_UNDECLARED_URL}`
         : `${instead}. ${way.reason}.`;
