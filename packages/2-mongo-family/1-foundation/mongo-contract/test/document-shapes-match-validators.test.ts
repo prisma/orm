@@ -34,10 +34,15 @@ const collections = globSync(places, { cwd: root }).flatMap((path) => {
 
 type Properties = Readonly<Record<string, unknown>>;
 
-/** The names a validator gives an embedded model, which it describes in place or as the items of a list. */
+/** The names a validator gives an embedded model, which it describes in place, beside `null`, or as the items of a list. */
 function embeddedProperties(schema: unknown): Properties {
-  const { items, properties } = schema as { items?: unknown; properties?: Properties };
-  return items === undefined ? (properties ?? {}) : embeddedProperties(items);
+  const { items, oneOf, properties } = schema as {
+    items?: unknown;
+    oneOf?: readonly unknown[];
+    properties?: Properties;
+  };
+  const inner = items ?? oneOf?.[1];
+  return inner === undefined ? (properties ?? {}) : embeddedProperties(inner);
 }
 
 /** All field names, once from `documentShapes` (`listed`) and once from the validator (`validated`). A field of an embedded model is written as a path, such as `author.name`. */

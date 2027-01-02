@@ -169,6 +169,23 @@ describe('MongoMigrationRunner, a document that is too long to explain', () => {
     },
     timeouts.spinUpMongoMemoryServer,
   );
+
+  it(
+    'is not said to lack a field that the change makes required, because nothing of it was read',
+    async () => {
+      const text = { bsonType: 'string' };
+      const before = { ...usersSchema({ name: text, value: list(INT) }), required: ['_id'] };
+      await live.db().createCollection('users', { validator: { $jsonSchema: before } });
+      await live.db().collection('users').insertOne({ name: 'Ada', value: numbers() });
+      const after = { name: text, value: list(TIME) };
+
+      const result = await live.run([usersValidatorChange(after)], usersContract(after));
+
+      if (result.ok) throw new Error('Expected the document check to stop the migration');
+      expect(result.failure.why).toMatch(/^It has _id ObjectId\("[0-9a-f]{24}"\)\. Find them all/);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
 });
 
 describe('MongoMigrationRunner, a list with an element that its validator refuses', () => {

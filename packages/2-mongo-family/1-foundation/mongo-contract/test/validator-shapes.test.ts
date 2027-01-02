@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   propertyBsonTypesOf,
+  propertyValuesOf,
   sameKindOfDocumentIn,
   validatorDocumentShapesOf,
   validatorFieldNamesOf,
@@ -210,5 +211,30 @@ describe('propertyBsonTypesOf', () => {
       propertyBsonTypesOf({}),
       propertyBsonTypesOf(undefined),
     ]).toEqual([['string'], ['null', 'int'], ['int', 'long', 'double', 'decimal'], [], []]);
+  });
+});
+
+describe('propertyValuesOf, for an object that may be null', () => {
+  const object = { bsonType: 'object', properties: { city: { bsonType: 'string' } } };
+
+  it.each([
+    ['a described object', object],
+    ['any object', { bsonType: 'object' }],
+  ])('reads null and %s from the form that Prisma derives', (_label, branch) => {
+    expect(propertyValuesOf({ oneOf: [{ bsonType: 'null' }, branch] })).toEqual({
+      written: ['null', 'object'],
+      accepted: [],
+    });
+  });
+
+  it.each([
+    ['two objects', { oneOf: [object, object] }],
+    ['null and a text', { oneOf: [{ bsonType: 'null' }, { bsonType: 'string' }] }],
+    ['a third branch', { oneOf: [{ bsonType: 'null' }, object, { bsonType: 'string' }] }],
+    ['a branch with no type', { oneOf: [{ bsonType: 'null' }, { properties: {} }] }],
+    ['a branch that is no schema', { oneOf: [{ bsonType: 'null' }, object, 5] }],
+    ['a keyword beside it', { oneOf: [{ bsonType: 'null' }, object], not: {} }],
+  ])('reads nothing from a oneOf of %s, which Prisma derives nowhere', (_label, schema) => {
+    expect(propertyValuesOf(schema)).toBeUndefined();
   });
 });

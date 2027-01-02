@@ -88,7 +88,7 @@ describe('mongo defineContract collection validators', () => {
                 ],
               },
               notes: {
-                bsonType: 'array',
+                bsonType: ['null', 'array'],
                 items: {
                   bsonType: 'object',
                   additionalProperties: false,

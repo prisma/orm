@@ -52,6 +52,32 @@ function interpretOk(schema: string) {
 }
 
 describe('interpretPslDocumentToMongoContract — polymorphism', () => {
+  it('orders variants by discriminator value, so their order in the schema does not reach the storage hash', () => {
+    const base = `model Task {
+      id ObjectId @id @map("_id")
+      kind String
+      @@discriminator(kind)
+      @@map("tasks")
+    }`;
+    const variants = ['10', '9', 'b'].map(
+      (value) => `model Task${value} {
+      of${value} String
+      @@base(Task, "${value}")
+    }`,
+    );
+    const inOrder = interpretOk([base, ...variants].join('\n'));
+    const swapped = interpretOk([...variants.toReversed(), base].join('\n'));
+
+    expect(mongoCollectionsOf(swapped)['tasks']).toMatchObject({
+      validator: {
+        jsonSchema: {
+          oneOf: ['10', '9', 'b'].map((value) => ({ properties: { kind: { enum: [value] } } })),
+        },
+      },
+    });
+    expect(swapped.storage.storageHash).toBe(inOrder.storage.storageHash);
+  });
+
   it('preserves the whole supported contract when a mapped base is declared after its variant', () => {
     const base = `model Task {
       id ObjectId @id @map("_id")

@@ -32,6 +32,37 @@ const scalar = (codecId: string, nullable = false) => ({
 
 const POLICIES: readonly ControlPolicy[] = ['managed', 'tolerated', 'external', 'observed'];
 
+describe('the order of variants in a built contract', () => {
+  function post(values: readonly string[]) {
+    const base = model('Post', {
+      collection: 'posts',
+      fields: { _id, kind: text },
+      discriminator: {
+        field: 'kind',
+        variants: Object.fromEntries(values.map((value) => [`Variant${value}`, { value }])),
+      },
+    });
+    return [
+      base,
+      ...values.map((value) =>
+        model(`Variant${value}`, { base, fields: { [`of${value}`]: text } }),
+      ),
+    ];
+  }
+
+  it('follows their discriminator values, so the order in the source does not reach the storage hash', () => {
+    const inOrder = post(['10', '9', 'b']);
+    const swapped = post(['b', '9', '10']);
+
+    expect(
+      collectionsOf(...swapped)['posts'].validator.jsonSchema.oneOf.map(
+        (branch: { properties: { kind: unknown } }) => branch.properties.kind,
+      ),
+    ).toEqual([{ enum: ['10'] }, { enum: ['9'] }, { enum: ['b'] }]);
+    expect(hashOf(...swapped)).toBe(hashOf(...inOrder));
+  });
+});
+
 describe('documentShapes in a built contract', () => {
   it.each(POLICIES)('are written for a collection that is %s', (controlPolicy) => {
     const Doc = model('Doc', {

@@ -162,9 +162,12 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
 
 /** The BSON types to show for a property. Those that a field only accepts from other programs are left out, so that it shows the type it was declared with. */
 function bsonTypesOf(propDef: unknown): readonly string[] {
-  if (typeof propDef !== 'object' || propDef === null || !('bsonType' in propDef)) return ['any'];
+  if (typeof propDef !== 'object' || propDef === null) return ['any'];
   const values = propertyValuesOf(propDef);
-  if (values !== undefined && values.accepted.length > 0) return values.written;
+  if (values !== undefined && (values.accepted.length > 0 || 'oneOf' in propDef)) {
+    return values.written;
+  }
+  if (!('bsonType' in propDef)) return ['any'];
   const { bsonType } = propDef;
   return Array.isArray(bsonType) ? bsonType.map(String) : [String(bsonType)];
 }

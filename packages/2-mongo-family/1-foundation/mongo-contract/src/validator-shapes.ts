@@ -209,10 +209,24 @@ function hasOnly(schema: Record<string, unknown>, keywords: ReadonlySet<string>)
   return Object.keys(schema).every((keyword) => keywords.has(keyword));
 }
 
+/** Whether `schema` is the form that Prisma derives for one object that may be `null`. */
+function isObjectOrNull({ oneOf, ...others }: Record<string, unknown>): boolean {
+  if (!Array.isArray(oneOf) || oneOf.length !== 2 || Object.keys(others).length > 0) return false;
+  const [nothing, object] = records(oneOf);
+  return (
+    nothing?.['bsonType'] === 'null' &&
+    hasOnly(nothing, new Set(['bsonType'])) &&
+    object?.['bsonType'] === 'object'
+  );
+}
+
 /**
- * The values that a scalar's property schema allows. In an `anyOf` that Prisma derived, the first branch names the BSON types that Prisma writes, and the `bsonType` beside it lists the types of all branches in their order. Any other `anyOf` gives `undefined`, because in one that somebody wrote by hand the first branch has no special meaning.
+ * The values that a property schema allows, as far as its BSON types say. An object that may be `null` has a `oneOf`, and any other `oneOf` gives `undefined`. In an `anyOf` that Prisma derived, the first branch names the BSON types that Prisma writes, and the `bsonType` beside it lists the types of all branches in their order. Any other `anyOf` gives `undefined`, because in one that somebody wrote by hand the first branch has no special meaning.
  */
 export function propertyValuesOf(schema: unknown): PropertyValues | undefined {
+  if (isRecord(schema) && Object.hasOwn(schema, 'oneOf')) {
+    return isObjectOrNull(schema) ? { written: ['null', 'object'], accepted: [] } : undefined;
+  }
   if (!isRecord(schema) || !Object.hasOwn(schema, 'anyOf')) {
     return { written: propertyBsonTypesOf(schema), accepted: [] };
   }

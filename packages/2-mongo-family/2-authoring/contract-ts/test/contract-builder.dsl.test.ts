@@ -348,7 +348,7 @@ describe('mongo contract builder', () => {
         ],
       },
       comments: {
-        bsonType: 'array',
+        bsonType: ['null', 'array'],
         items: {
           bsonType: 'object',
           additionalProperties: false,

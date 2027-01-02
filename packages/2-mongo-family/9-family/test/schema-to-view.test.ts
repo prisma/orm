@@ -53,6 +53,23 @@ describe('mongoSchemaToView', () => {
     expect(validatorFieldLabels(branch({ size }, []))).toEqual(['size: null | long']);
   });
 
+  it('shows an object or a list that may be null as null and its type', () => {
+    const address = branch({ city: { bsonType: 'string' } }, ['city']);
+    expect(
+      validatorFieldLabels(
+        branch(
+          {
+            home: { oneOf: [{ bsonType: 'null' }, address] },
+            places: { bsonType: ['null', 'array'], items: address },
+            meta: {},
+            other: { oneOf: [{ bsonType: 'string' }, { bsonType: 'int' }] },
+          },
+          [],
+        ),
+      ),
+    ).toEqual(['home: null | object', 'places: null | array', 'meta: any', 'other: any']);
+  });
+
   it('shows the fields of every root model of a shared collection', () => {
     expect(
       validatorFieldLabels({

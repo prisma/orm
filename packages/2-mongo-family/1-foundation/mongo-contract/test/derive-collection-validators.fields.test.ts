@@ -397,6 +397,25 @@ describe('deriveCollectionValidators — fields', () => {
 });
 
 describe('deriveCollectionValidators — variants', () => {
+  it.each([{ given: ['9', 'b', '10', 'B', 'ä', 'a'] }, { given: ['a', 'ä', 'B', '10', 'b', '9'] }])(
+    'lists the variants by discriminator value in code unit order, given $given',
+    ({ given }) => {
+      const { jsonSchema } = polymorphicRootValidator(
+        { _id: scalarField('mongo/objectId@1') },
+        'kind',
+        given.map((discriminatorValue) => ({ discriminatorValue, fields: {} })),
+      );
+
+      expect(jsonSchema['oneOf']).toEqual(
+        ['10', '9', 'B', 'a', 'b', 'ä'].map((value) => ({
+          properties: { _id: { bsonType: 'objectId' }, kind: { enum: [value] } },
+          required: ['kind'],
+          additionalProperties: false,
+        })),
+      );
+    },
+  );
+
   it('includes discriminatorField in required for each oneOf branch', () => {
     const result = polymorphicRootValidator(
       { _id: scalarField('mongo/objectId@1'), name: scalarField('mongo/string@1') },
@@ -440,7 +459,7 @@ describe('deriveCollectionValidators — variants', () => {
     );
 
     const oneOf = result.jsonSchema['oneOf'] as Record<string, Record<string, unknown>>[];
-    const dog = oneOf[0]!;
+    const dog = oneOf[1]!;
     expect(dog['additionalProperties']).toBe(false);
     const dogProps = dog['properties'] as Record<string, unknown>;
     // Base properties are repeated into the branch so additionalProperties:false
@@ -451,7 +470,7 @@ describe('deriveCollectionValidators — variants', () => {
     expect(dogProps['_type']).toEqual({ enum: ['Dog'] });
     expect(dogProps).not.toHaveProperty('indoor');
 
-    const cat = oneOf[1]!;
+    const cat = oneOf[0]!;
     expect(cat['additionalProperties']).toBe(false);
     const catProps = cat['properties'] as Record<string, unknown>;
     expect(catProps).toHaveProperty('indoor');
@@ -568,7 +587,7 @@ describe('deriveCollectionValidators — embed stored names', () => {
       properties: {
         _id: { bsonType: 'objectId' },
         item_notes: {
-          bsonType: 'array',
+          bsonType: ['null', 'array'],
           items: {
             bsonType: 'object',
             properties: { note_text: { bsonType: 'string' } },

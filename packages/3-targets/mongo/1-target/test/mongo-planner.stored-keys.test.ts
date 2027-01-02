@@ -246,6 +246,72 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
     });
   });
 
+  it('without an origin contract, removes a key of an embedded model that the destination validator also accepts as null', () => {
+    const closed = (...keys: string[]) => ({
+      bsonType: 'object',
+      properties: Object.fromEntries(keys.map((key) => [key, { bsonType: 'string' }])),
+      additionalProperties: false,
+    });
+    const orNull = (schema: Record<string, unknown>) => ({
+      oneOf: [{ bsonType: 'null' }, schema],
+    });
+    const validator = (
+      home: Record<string, unknown>,
+      places: Record<string, unknown>,
+      deliveries: Record<string, unknown>,
+    ) => ({
+      bsonType: 'object',
+      properties: { _id: { bsonType: 'objectId' }, home, places, deliveries },
+      additionalProperties: false,
+    });
+    const delivery = (to: Record<string, unknown>) => ({
+      bsonType: 'object',
+      properties: { to },
+      additionalProperties: false,
+    });
+    const [before, after] = [closed('street', 'zip'), closed('zip')];
+
+    const result = plan({
+      from: null,
+      to: contract(
+        'to',
+        { User: { collection: 'users', fields: ['_id'], types: { _id: OBJECT_ID } } },
+        {
+          users: {
+            jsonSchema: validator(
+              orNull(after),
+              { bsonType: ['null', 'array'], items: after },
+              { bsonType: ['null', 'array'], items: delivery(orNull(after)) },
+            ),
+          },
+        },
+      ),
+      schema: [
+        schemaCollection('users', {
+          jsonSchema: validator(
+            before,
+            { bsonType: 'array', items: before },
+            { bsonType: 'array', items: delivery(before) },
+          ),
+        }),
+      ],
+    });
+
+    expect({ labels: planned(result).labels, rendered: rendered(result) }).toEqual({
+      labels: [
+        'Remove key "street" at path "$" in field home of collection users',
+        'Remove key "street" at path "$[*]" in field places of collection users',
+        'Remove key "street" at path "$[*].to" in field deliveries of collection users',
+        'Update validator on users (changed: home, places, deliveries)',
+      ],
+      rendered: [
+        'removeStoredKey({collection:"users",field:"home",path:"$.street"})',
+        'removeStoredKey({collection:"users",field:"places",path:"$[*].street"})',
+        'removeStoredKey({collection:"users",field:"deliveries",path:"$[*].to.street"})',
+      ],
+    });
+  });
+
   describe('without an origin contract, in a collection that stores several kinds of document', () => {
     const text = { bsonType: 'string' };
     const json = {};

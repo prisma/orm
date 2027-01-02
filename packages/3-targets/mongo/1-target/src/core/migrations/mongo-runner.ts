@@ -1563,12 +1563,13 @@ function nestedFindings(
 /**
  * What a validator change touches, in words: `This validator change makes "plan" required.` Only
  * what the document shown breaks is named: the fields and nested keys it lacks, and the fields it
- * holds whose accepted values change.
+ * holds whose accepted values change. If the document could not be read, nothing is.
  */
 function touchedSentence(
   touched: TouchedFields,
-  shown: ReadonlyMap<string, DocumentField>,
+  shown: ReadonlyMap<string, DocumentField> | undefined,
 ): string {
+  if (shown === undefined) return '';
   const lackingNested = new Set(nestedFindings(touched, shown).lacking);
   const lacking = touched.requires.filter((field) => {
     const key = touched.keys.get(field);
@@ -3098,7 +3099,8 @@ export class MongoMigrationRunner {
       validator,
       exampleOf,
     );
-    const nested = nestedFindings(touched, fields);
+    const nested =
+      fields === undefined ? { lacking: [], notObjects: [] } : nestedFindings(touched, fields);
     const shownProblems = [
       ...problems,
       ...[
@@ -3247,10 +3249,10 @@ export class MongoMigrationRunner {
     validator: Readonly<Record<string, unknown>>,
     exampleOf: ExampleLookup,
   ): Promise<{
-    readonly fields: ReadonlyMap<string, DocumentField>;
+    readonly fields: ReadonlyMap<string, DocumentField> | undefined;
     readonly problems: readonly DocumentProblem[];
   }> {
-    const unexplained = { fields: new Map<string, DocumentField>(), problems: [] };
+    const unexplained = { fields: undefined, problems: [] };
     try {
       const [fields] = await this.fieldsOfObjects(document, ['$$ROOT']);
       if (fields === undefined) return unexplained;

@@ -216,21 +216,26 @@ describe('deriveCollectionValidators for types that contain themselves', () => {
     expect(jsonSchemas(validators)['roots']).toEqual(
       rootSchema(
         {
-          menu: closed(
-            {
-              items: {
-                bsonType: 'array',
-                items: closed(
-                  {
-                    label: { bsonType: 'string' },
-                    children: { bsonType: 'array', items: openObject },
+          menu: {
+            oneOf: [
+              { bsonType: 'null' },
+              closed(
+                {
+                  items: {
+                    bsonType: 'array',
+                    items: closed(
+                      {
+                        label: { bsonType: 'string' },
+                        children: { bsonType: 'array', items: openObject },
+                      },
+                      ['children', 'label'],
+                    ),
                   },
-                  ['children', 'label'],
-                ),
-              },
-            },
-            ['items'],
-          ),
+                },
+                ['items'],
+              ),
+            ],
+          },
         },
         [],
       ),

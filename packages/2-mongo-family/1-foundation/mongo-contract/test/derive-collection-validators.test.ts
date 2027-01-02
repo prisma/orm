@@ -18,6 +18,8 @@ const addressSchema = {
   additionalProperties: false,
 };
 
+const orNull = (schema: Record<string, unknown>) => ({ oneOf: [{ bsonType: 'null' }, schema] });
+
 describe('deriveCollectionValidators', () => {
   it('derives a closed validator for the root model of each collection', () => {
     const validators = derive({
@@ -175,7 +177,7 @@ describe('deriveCollectionValidators', () => {
   describe('embedded models', () => {
     const Address = model({ city: scalarField('mongo/string@1') });
 
-    it('describes an embedded model as a nested closed object the document may omit', () => {
+    it('describes an embedded model as a nested closed object that the document may omit or hold as null', () => {
       const validators = derive({
         roots: { owners: crossRef('Owner') },
         models: {
@@ -188,13 +190,13 @@ describe('deriveCollectionValidators', () => {
         owners: {
           bsonType: 'object',
           required: ['_id'],
-          properties: { _id: { bsonType: 'objectId' }, home: addressSchema },
+          properties: { _id: { bsonType: 'objectId' }, home: orNull(addressSchema) },
           additionalProperties: false,
         },
       });
     });
 
-    it('describes a list of embedded models as an array of nested closed objects', () => {
+    it('describes a list of embedded models as an array of nested closed objects, or null', () => {
       const validators = derive({
         roots: { owners: crossRef('Owner') },
         models: {
@@ -209,7 +211,7 @@ describe('deriveCollectionValidators', () => {
           required: ['_id'],
           properties: {
             _id: { bsonType: 'objectId' },
-            addresses: { bsonType: 'array', items: addressSchema },
+            addresses: { bsonType: ['null', 'array'], items: addressSchema },
           },
           additionalProperties: false,
         },
@@ -228,12 +230,42 @@ describe('deriveCollectionValidators', () => {
 
       expect(jsonSchemas(validators)['owners']).toMatchObject({
         properties: {
-          home: {
+          home: orNull({
             bsonType: 'object',
-            properties: { address: addressSchema },
+            properties: { address: orNull(addressSchema) },
+            additionalProperties: false,
+          }),
+        },
+      });
+    });
+
+    it('accepts no null for an embedded model stored as the _id of the document', () => {
+      const validators = derive({
+        roots: { owners: crossRef('Owner') },
+        models: {
+          Owner: model(
+            {},
+            {
+              relations: { key: embedOne('Key') },
+              storage: { relations: { key: { field: '_id' } } },
+            },
+          ),
+          Key: model({}, { relations: { _id: embedOne('Address') } }),
+          Address,
+        },
+      });
+
+      expect(jsonSchemas(validators)['owners']).toEqual({
+        bsonType: 'object',
+        required: ['_id'],
+        properties: {
+          _id: {
+            bsonType: 'object',
+            properties: { _id: orNull(addressSchema) },
             additionalProperties: false,
           },
         },
+        additionalProperties: false,
       });
     });
 
@@ -286,7 +318,7 @@ describe('deriveCollectionValidators', () => {
             properties: {
               _id: { bsonType: 'objectId' },
               type: { enum: ['visit'] },
-              place: addressSchema,
+              place: orNull(addressSchema),
             },
             required: ['type'],
             additionalProperties: false,
@@ -309,20 +341,19 @@ describe('deriveCollectionValidators', () => {
 
       const validators = derive({ roots: { roots: crossRef('Root') }, models });
 
-      let schema: unknown = validators['roots']?.jsonSchema;
-      let levels = 0;
-      while (
-        typeof schema === 'object' &&
-        schema !== null &&
-        'properties' in schema &&
-        typeof schema.properties === 'object' &&
-        schema.properties !== null &&
-        'next' in schema.properties
-      ) {
-        schema = schema.properties.next;
-        levels++;
+      let expected: Record<string, unknown> | undefined;
+      for (let level = 0; level < depth; level++) {
+        expected = orNull({
+          bsonType: 'object',
+          required: ['name'],
+          properties: {
+            name: { bsonType: 'string' },
+            ...(expected === undefined ? {} : { next: expected }),
+          },
+          additionalProperties: false,
+        });
       }
-      expect(levels).toBe(depth);
+      expect(jsonSchemas(validators)['roots']).toMatchObject({ properties: { next: expected } });
     });
 
     it('describes the same embedded model in two places', () => {
@@ -338,7 +369,7 @@ describe('deriveCollectionValidators', () => {
       });
 
       expect(jsonSchemas(validators)['owners']).toMatchObject({
-        properties: { home: addressSchema, work: addressSchema },
+        properties: { home: orNull(addressSchema), work: orNull(addressSchema) },
       });
     });
 

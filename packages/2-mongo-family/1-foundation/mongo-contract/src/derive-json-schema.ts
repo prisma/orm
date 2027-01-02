@@ -1,3 +1,4 @@
+import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import type {
   ContractEmbedRelation,
   ContractField,
@@ -169,6 +170,23 @@ function anyValueSchema(field: ContractField): Record<string, unknown> {
   return {};
 }
 
+/** The schema of a place that holds one object of `objectSchema`, or a list of them, and `null` if it may. */
+function objectPlaceSchema(
+  objectSchema: Record<string, unknown>,
+  {
+    nullable,
+    many,
+  }: { readonly nullable: boolean; readonly many?: ContractField['many'] | undefined },
+): Record<string, unknown> {
+  if (many) {
+    return {
+      bsonType: nullable ? ['null', 'array'] : 'array',
+      items: objectPlaceSchema(objectSchema, { nullable: many.elementNullable }),
+    };
+  }
+  return nullable ? { oneOf: [{ bsonType: 'null' }, objectSchema] } : objectSchema;
+}
+
 function fieldToBsonSchema(
   field: ContractField,
   sources: SchemaSources,
@@ -203,33 +221,28 @@ function fieldToBsonSchema(
     const vo = valueObjectAt(storage, field.type);
     if (!vo) return undefined;
     const voSchema = objectSchemaOf(valueObjectKey(field.type), valueObjectShape(vo), sources);
-    if (field.many) {
-      return {
-        bsonType: field.nullable ? ['null', 'array'] : 'array',
-        items: field.many.elementNullable ? { oneOf: [{ bsonType: 'null' }, voSchema] } : voSchema,
-      };
-    }
-    if (field.nullable) {
-      return { oneOf: [{ bsonType: 'null' }, voSchema] };
-    }
-    return voSchema;
+    return objectPlaceSchema(voSchema, field);
   }
 
   return undefined;
 }
 
 /**
- * An embedded model is stored inside its owner's document as a closed object (a list of them for `1:N`). The contract does not say whether one must be present, and the ORM creates documents without them, so the property is never required.
+ * An embedded model is stored inside its owner's document as a closed object (a list of them for `1:N`). The contract does not say whether one must be present, and the ORM creates documents without them, so the property is never required, and it may be `null`, which means the same. `isDocumentId` says that it is the `_id` of the document, which is always there.
  */
 function embedToBsonSchema(
   relation: ContractEmbedRelation,
   sources: SchemaSources,
+  { isDocumentId }: { readonly isDocumentId: boolean },
 ): Record<string, unknown> {
   const embeddedName = relation.to.model;
   const embedded = sources.models[embeddedName];
   assertDefined(embedded, `Embedded model "${embeddedName}" is missing`);
   const schema = objectSchemaOf(modelKey(embeddedName), modelShape(embedded), sources);
-  return relation.cardinality === '1:N' ? { bsonType: 'array', items: schema } : schema;
+  return objectPlaceSchema(schema, {
+    nullable: !isDocumentId,
+    many: relation.cardinality === '1:N' ? { elementNullable: false } : undefined,
+  });
 }
 
 /**
@@ -239,6 +252,7 @@ function propertiesOf(
   shape: StoredShape,
   sources: SchemaSources,
   inherited: StoredShape,
+  { isDocument }: { readonly isDocument: boolean } = { isDocument: false },
 ): { properties: Record<string, unknown>; required: string[] } {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
@@ -260,7 +274,9 @@ function propertiesOf(
     if (Object.hasOwn(inherited.relations, relationName) || !isEmbedRelation(relation)) continue;
     const storedName = shape.embedStoredNames[relationName];
     assertDefined(storedName, `Embed relation "${relationName}" has a stored name`);
-    properties[storedName] = embedToBsonSchema(relation, sources);
+    properties[storedName] = embedToBsonSchema(relation, sources, {
+      isDocumentId: isDocument && storedName === DOCUMENT_ID,
+    });
   }
 
   return { properties, required };
@@ -273,7 +289,7 @@ function deriveObjectSchema(
   sources: SchemaSources,
   { isDocument }: { readonly isDocument: boolean } = { isDocument: false },
 ): Record<string, unknown> {
-  const own = propertiesOf(shape, sources, NOTHING_INHERITED);
+  const own = propertiesOf(shape, sources, NOTHING_INHERITED, { isDocument });
   const addsDocumentId = isDocument && !Object.values(shape.storedNames).includes(DOCUMENT_ID);
   const properties = addsDocumentId
     ? { [DOCUMENT_ID]: OBJECT_ID_SCHEMA, ...own.properties }
@@ -350,7 +366,7 @@ export interface ModelValidatorSources {
 }
 
 /**
- * The `$jsonSchema` of a root model's documents: the model's fields and embedded models, and for a model with variants one `oneOf` branch per variant.
+ * The `$jsonSchema` of a root model's documents: the model's fields and embedded models, and for a model with variants one `oneOf` branch per variant, by discriminator value in code unit order. Prisma writes this order into every contract, so it must not change.
  */
 export function deriveModelJsonSchema(
   modelName: string,
@@ -362,11 +378,13 @@ export function deriveModelJsonSchema(
     return deriveObjectSchema(modelShape(model), schemaSources, { isDocument: true });
   }
 
-  const variants = Object.entries(model.variants).map(([discriminatorValue, variant]) => {
-    const variantModel = sources.models[variant.model];
-    assertDefined(variantModel, `Variant model "${variant.model}" of "${modelName}" is missing`);
-    return { discriminatorValue, modelName: variant.model, ...modelShape(variantModel) };
-  });
+  const variants = Object.entries(model.variants)
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .map(([discriminatorValue, variant]) => {
+      const variantModel = sources.models[variant.model];
+      assertDefined(variantModel, `Variant model "${variant.model}" of "${modelName}" is missing`);
+      return { discriminatorValue, modelName: variant.model, ...modelShape(variantModel) };
+    });
   return polymorphicSchema(
     modelShape(model),
     ownStoredNameOf(model, model.discriminator.field),

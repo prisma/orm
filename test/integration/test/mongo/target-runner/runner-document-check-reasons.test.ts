@@ -449,6 +449,31 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
   );
 
   it(
+    'names the field that holds another type than the object or list, or null, that it may hold',
+    async () => {
+      const place = {
+        bsonType: 'object',
+        properties: { city: { bsonType: 'string' } },
+        additionalProperties: false,
+      };
+      const places = {
+        home: { oneOf: [{ bsonType: 'null' }, place] },
+        offices: { bsonType: ['null', 'array'], items: place },
+      };
+      await live.db().createCollection('users');
+      await live.db().collection('users').insertOne({ home: 'Prague', offices: place });
+
+      const result = await run([usersValidatorChange(places)], usersContract(places));
+
+      if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+      expect(result.failure.why).toContain(
+        'That document holds a value of type string in "home", which the new validator does not allow there and holds a value of type object in "offices", which the new validator does not allow there.',
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'names why the document fails inside a value object',
     async () => {
       const withAddress = (zip: string) => ({
