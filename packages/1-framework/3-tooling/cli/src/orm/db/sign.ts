@@ -61,6 +61,7 @@ import { outputSchemaSpecifier } from '../output/schema-files';
 import { leftoverSignaturesOf, signaturesNotRemovedOf } from '../output/shapes';
 import { prismaContractSpaceAppliedReporter } from '../prisma-contract-space-report';
 import { controlProgressReporter } from '../progress';
+import { deletedByDbUpdate } from './deleted-by-db-update';
 import { leftoverSignatureBlocks } from './migration-blocks';
 import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import { createRunRecord } from './run-record';
@@ -793,17 +794,30 @@ export function createDbSignCommand(
           ),
         );
         const databaseRefused = refusing.length > 0;
+        const app = spaces.find((outcome) => outcome.space === APP_SPACE_ID);
+        const appSchema = app === undefined ? undefined : failedSchemaOf(app)?.schema;
+        const deleted =
+          recovery.kind === 'db-update'
+            ? deletedByDbUpdate({
+                contract,
+                issues: appSchema?.issues ?? [],
+                warnings: appSchema?.warnings?.issues ?? [],
+              })
+            : { issues: [], warnings: [] };
         const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) =>
           schemaVerdictDiagnostic({
             result: schema,
             space,
             refusingSpaces: refusing.filter((other) => other !== space),
+            deletedWarnings: deleted.warnings,
             nextActions: schemaDriftNextActions({
               verb: 'sign',
               contractRef,
               issues: schema.schema.issues,
               recovery,
               databaseRefused,
+              dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
+              leftByDbUpdate: undefined,
               invocation: cliInvocation(ctx, args.flags.db),
             }),
           });

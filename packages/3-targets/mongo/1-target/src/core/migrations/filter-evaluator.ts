@@ -34,14 +34,31 @@ function withoutDbRef(value: unknown): unknown {
   return isReference(value) ? Object.fromEntries(documentEntries(value)) : value;
 }
 
+function isAmbiguousReference(value: unknown): value is object {
+  return (
+    isReference(value) &&
+    typeof Reflect.get(value, 'db') === 'string' &&
+    !String(Reflect.get(value, 'collection')).includes('.')
+  );
+}
+
+/** Whether `value` holds a reference that no check can compare; see {@link refuseAmbiguousReference}. */
+export function holdsAmbiguousReference(value: unknown): boolean {
+  if (isAmbiguousReference(value)) return true;
+  if (Array.isArray(value)) return value.some(holdsAmbiguousReference);
+  return (
+    (isPlainDocument(value) || isReference(value)) &&
+    documentEntries(value).some(([, entry]) => holdsAmbiguousReference(entry))
+  );
+}
+
 /**
  * Refuses the collection or the database of a reference the driver reads alike for two documents: its `DBRef` splits a collection name with one dot, so `{ $ref: 'fs.files' }` and `{ $ref: 'files', $db: 'fs' }` become the same.
  */
 function refuseAmbiguousReference(value: unknown): void {
-  if (!isReference(value)) return;
-  const db: unknown = Reflect.get(value, 'db');
+  if (!isAmbiguousReference(value)) return;
+  const db = String(Reflect.get(value, 'db'));
   const name = String(Reflect.get(value, 'collection'));
-  if (typeof db !== 'string' || name.includes('.')) return;
   throw unsupported(
     `Unsupported reference in migration check: the MongoDB driver reads a reference to the collection "${db}.${name}" and one to "${name}" in the database "${db}" alike, so the check cannot tell them apart`,
     '$ref',

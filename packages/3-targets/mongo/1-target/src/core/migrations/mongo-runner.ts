@@ -137,6 +137,7 @@ import {
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type PlannedMigration, plannedMigrationsOf } from './mongo-planned-migrations';
+import { HandWrittenConditions, removedConditionsFailure } from './mongo-removed-conditions';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -962,9 +963,12 @@ function operationWithoutCheckText({ operations }: Ran): string | undefined {
     : undefined;
 }
 
+/** The first step of `op` that sets a validator. */
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
-  const step = op.execute.find(({ command }) => command instanceof CollModCommand)?.command;
-  return step instanceof CollModCommand && step.validator !== undefined ? step : undefined;
+  for (const { command } of op.execute) {
+    if (command instanceof CollModCommand && command.validator !== undefined) return command;
+  }
+  return undefined;
 }
 
 /** The BSON types a property schema's `bsonType` allows, or `undefined` when it names none. */
@@ -2573,6 +2577,8 @@ export class MongoMigrationRunner {
 
     let operationsExecuted = 0;
 
+    const handWritten = new HandWrittenConditions();
+
     const run: SpaceRun = {
       options,
       space,
@@ -2663,8 +2669,25 @@ export class MongoMigrationRunner {
           );
         };
 
-        const isDone = () =>
-          this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
+        const collectionsOfValidator = async () =>
+          validatorSetBy(operation) === undefined
+            ? []
+            : await inspectionExecutor.listCollections(new ListCollectionsCommand());
+        /** Whether the operation is done. A condition that somebody added can hold a value that the check can't compare. As long as the operation would remove such a condition, it isn't done. */
+        const isDone = async () => {
+          try {
+            return await this.allChecksSatisfied(
+              operation.postcheck,
+              inspectionExecutor,
+              filterEvaluator,
+            );
+          } catch (error) {
+            if (!isUnsupportedCheck(error)) throw error;
+            const removed = handWritten.removedBy(operation, await collectionsOfValidator());
+            if (removed === undefined) throw error;
+            return false;
+          }
+        };
         if (skips && (await isDone())) {
           const unfinished = await this.waitForIndexes(
             operation,
@@ -2720,6 +2743,29 @@ export class MongoMigrationRunner {
               )
             );
           }
+        }
+
+        const dirName = migrationDirNameAt(options.migrationEdges, operationIndex);
+        if (runPrechecks && dirName !== undefined) {
+          const collections = await collectionsOfValidator();
+          const removed = handWritten.removedBy(operation, collections);
+          if (removed !== undefined) {
+            const before = ran(operationIndex);
+            return notOk(
+              removedConditionsFailure(removed, {
+                operation,
+                space,
+                dirName,
+                documentsChanged: before.operations.some(
+                  (earlier) =>
+                    isMongoDmlOperation(earlier) &&
+                    earlier.run.some((plan) => plan.collection === removed.collection),
+                ),
+                rerun: rerunText('Then run the command again', before),
+              }),
+            );
+          }
+          handWritten.follow(operation, collections);
         }
 
         const notRecordedBefore = await recordEarlierMigrations();

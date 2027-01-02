@@ -1,10 +1,13 @@
 import { ormConfigSection } from '@internal/config-loader';
+import type { Contract } from '@internal/contract/types';
 import type {
   LeftoverSignature,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import {
+  issueLabel,
+  issueOutcome,
   VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
@@ -44,6 +47,7 @@ import { type DbVerifyOutput, spaceSchemaOf } from '../output/db-check';
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { leftoverSignaturesOf, type TargetOutput, targetOf } from '../output/shapes';
 import { controlProgressReporter } from '../progress';
+import { deletedByDbUpdate } from './deleted-by-db-update';
 import {
   readEmittedContract,
   requireVerifyConnection,
@@ -334,7 +338,7 @@ function schemaSummary(combined: CombinedVerifyResult): NonNullable<DbVerifyRepo
   return {
     summary: combined.result.summary,
     strict: combined.result.meta?.strict ?? false,
-    warnings: (combined.result.schema.warnings?.issues ?? []).map((issue) => issue.path.join('/')),
+    warnings: (combined.result.schema.warnings?.issues ?? []).map(issueLabel),
   };
 }
 
@@ -493,8 +497,11 @@ function schemaPresentations(inputs: {
  * contract, plus the combined verdict when only the unclaimed list failed it.
  */
 function driftDiagnostics(inputs: {
+  readonly contract: Contract;
+  readonly appSpaceId: string;
   readonly perSpace: ReadonlyMap<string, CombinedVerifyResult['result']>;
   readonly combined: CombinedVerifyResult;
+  readonly strict: boolean;
   readonly invocation: CliInvocation;
 }): readonly Diagnostic[] {
   const failed = [...inputs.perSpace].filter(([, result]) => !result.ok);
@@ -502,17 +509,35 @@ function driftDiagnostics(inputs: {
     failed.map(([space, result]) => [space, result.schema.issues] as const),
   );
   const databaseRefused = refusing.length > 0;
+  const app = inputs.perSpace.get(inputs.appSpaceId)?.schema;
+  const deleted = deletedByDbUpdate({
+    contract: inputs.contract,
+    issues: app?.issues ?? [],
+    warnings: app?.warnings?.issues ?? [],
+  });
   const perSpace = failed.map(([space, result]) =>
     schemaVerdictDiagnostic({
       result,
       space,
       refusingSpaces: refusing.filter((other) => other !== space),
+      deletedWarnings: deleted.warnings,
       nextActions: schemaDriftNextActions({
         verb: 'verify',
         contractRef: undefined,
         issues: result.schema.issues,
         recovery: { kind: 'db-update' },
         databaseRefused,
+        dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
+        leftByDbUpdate:
+          inputs.strict &&
+          result.schema.issues.length > 0 &&
+          result.schema.issues.every(
+            (issue) => issueOutcome(issue) === 'not-expected' && !deleted.issues.includes(issue),
+          )
+            ? space === inputs.appSpaceId
+              ? 'control-policy'
+              : 'extension'
+            : undefined,
         invocation: inputs.invocation,
       }),
     }),
@@ -525,6 +550,7 @@ function driftDiagnostics(inputs: {
       result: inputs.combined.result,
       space: undefined,
       refusingSpaces: [],
+      deletedWarnings: [],
       nextActions: [
         {
           kind: 'user-choice',
@@ -678,8 +704,11 @@ export function createDbVerifyCommand(
                 diagnostics: combined.result.ok
                   ? []
                   : driftDiagnostics({
+                      contract: emitted.value.contract,
+                      appSpaceId: aggregate.value.appSpaceId,
                       perSpace: aggregate.value.schemaResults,
                       combined,
+                      strict,
                       invocation,
                     }),
               },
@@ -808,8 +837,11 @@ export function createDbVerifyCommand(
                   signatureDriftDiagnostic(drift),
                   ...(driftCombined !== undefined && !driftCombined.result.ok
                     ? driftDiagnostics({
+                        contract: emitted.value.contract,
+                        appSpaceId: aggregate.value.appSpaceId,
                         perSpace: aggregate.value.schemaResults,
                         combined: driftCombined,
+                        strict,
                         invocation,
                       })
                     : []),
@@ -891,8 +923,11 @@ export function createDbVerifyCommand(
                 data: output,
                 exitCode: FINDINGS_EXIT_CODE,
                 diagnostics: driftDiagnostics({
+                  contract: emitted.value.contract,
+                  appSpaceId: aggregate.value.appSpaceId,
                   perSpace: aggregate.value.schemaResults,
                   combined,
+                  strict,
                   invocation,
                 }),
               },

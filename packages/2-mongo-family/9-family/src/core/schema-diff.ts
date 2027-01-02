@@ -22,7 +22,8 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'options']` for an auxiliary — and `expected`/`actual` carry the real
+ * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names one
+ * condition a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -143,6 +144,25 @@ const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
   cause: 'in-progress',
 };
 
+/** What `db verify` says of a condition or a validator that only the database has; `origin` says where it comes from. The command line advises `db update` for every difference, and that deletes it in a managed collection of the application. An extension's collections are changed only by the extension's migrations, and the comparison isn't told whose collection this is. */
+function onlyInDatabase(
+  what: string,
+  origin: string,
+  controlPolicy: ControlPolicy,
+  withoutSchema = false,
+): NodeMismatchExplanation {
+  const keep = withoutSchema
+    ? "db verify fails until the $jsonSchema of the contract is there, too. If the collection belongs to the application's contract, run db update, which adds the $jsonSchema, deletes this and prints a line for mongosh that puts it back"
+    : "If the collection belongs to the application's contract, db update deletes it, so to keep it, don't run db update. Run db verify without --strict then";
+  return {
+    cause: 'differs',
+    text:
+      controlPolicy === 'managed'
+        ? `${origin}. The database may hold the only copy, so ask first what it is for. ${keep}`
+        : `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}`,
+  };
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -225,6 +245,11 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
+        explanation: onlyInDatabase(
+          'this validator',
+          'The contract has no validator for this collection. This one can come from an earlier contract, from a migration.ts, or from somebody who added it by hand',
+          collectionControlPolicy,
+        ),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -251,6 +276,25 @@ function diffValidator(
         actual: liveVal,
       },
       'fail',
+      failures,
+      warnings,
+    );
+  }
+
+  for (const condition of Object.keys(liveVal.otherConditions ?? {})) {
+    emitMongoIssueUnderControlPolicy(
+      collectionControlPolicy,
+      {
+        path: [collName, `validator:${condition}`],
+        actual: liveVal,
+        explanation: onlyInDatabase(
+          `the condition ${condition}`,
+          `Somebody added the condition ${condition} by hand or in a migration.ts, and a contract can't hold it`,
+          collectionControlPolicy,
+          Object.keys(liveVal.jsonSchema).length === 0,
+        ),
+      },
+      strict ? 'fail' : 'warn',
       failures,
       warnings,
     );

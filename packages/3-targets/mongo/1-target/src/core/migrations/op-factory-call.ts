@@ -39,7 +39,7 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import type { Document } from '@internal/mongo-value';
+import { type Document, documentEntries } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/bson-text';
 import {
   type ImportRequirement,
@@ -551,14 +551,15 @@ export function callInSentence(call: RemoveStoredValueCall | ReplaceStoredValueC
   return `${call.factoryName}(${sourceOnOneLine(call.options)})`;
 }
 
-function sourceOnOneLine(value: unknown): string {
+/** A value as TypeScript that builds it, on one line. */
+export function sourceOnOneLine(value: unknown): string {
   const scalar = typescriptScalarText(value);
   if (scalar !== undefined) return scalar;
   if (Array.isArray(value)) {
     return `[${value.map(sourceOnOneLine).join(', ')}]`;
   }
   if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+    const entries = documentEntries(value).filter(([, entry]) => entry !== undefined);
     if (entries.length === 0) return '{}';
     return `{ ${entries.map(([key, entry]) => `${propertyName(key)}: ${sourceOnOneLine(entry)}`).join(', ')} }`;
   }

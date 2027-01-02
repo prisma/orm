@@ -142,88 +142,90 @@
             },
             {
               "kind": "field",
-              "field": "options.validator.$jsonSchema",
+              "field": "options.validator",
               "op": "$eq",
               "value": {
-                "additionalProperties": false,
-                "bsonType": "object",
-                "properties": {
-                  "_id": {
-                    "bsonType": "objectId"
-                  },
-                  "items": {
-                    "bsonType": "array",
+                "$jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
                     "items": {
-                      "additionalProperties": false,
-                      "bsonType": "object",
-                      "properties": {
-                        "amount": {
-                          "bsonType": "int"
-                        },
-                        "brand": {
-                          "bsonType": "string"
-                        },
-                        "image": {
-                          "additionalProperties": false,
-                          "bsonType": "object",
-                          "properties": {
-                            "url": {
-                              "bsonType": "string"
-                            }
+                      "bsonType": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "amount": {
+                            "bsonType": "int"
                           },
-                          "required": ["url"]
-                        },
-                        "name": {
-                          "bsonType": "string"
-                        },
-                        "price": {
-                          "additionalProperties": false,
-                          "bsonType": "object",
-                          "properties": {
-                            "amount": {
-                              "bsonType": "double"
+                          "brand": {
+                            "bsonType": "string"
+                          },
+                          "image": {
+                            "additionalProperties": false,
+                            "bsonType": "object",
+                            "properties": {
+                              "url": {
+                                "bsonType": "string"
+                              }
                             },
-                            "currency": {
-                              "bsonType": "string"
-                            }
+                            "required": ["url"]
                           },
-                          "required": ["amount", "currency"]
+                          "name": {
+                            "bsonType": "string"
+                          },
+                          "price": {
+                            "additionalProperties": false,
+                            "bsonType": "object",
+                            "properties": {
+                              "amount": {
+                                "bsonType": "double"
+                              },
+                              "currency": {
+                                "bsonType": "string"
+                              }
+                            },
+                            "required": ["amount", "currency"]
+                          },
+                          "productId": {
+                            "bsonType": "string"
+                          }
                         },
-                        "productId": {
-                          "bsonType": "string"
-                        }
-                      },
-                      "required": ["amount", "brand", "image", "name", "price", "productId"]
+                        "required": ["amount", "brand", "image", "name", "price", "productId"]
+                      }
+                    },
+                    "shippingAddress": {
+                      "bsonType": "string"
+                    },
+                    "statusHistory": {
+                      "bsonType": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "status": {
+                            "bsonType": "string"
+                          },
+                          "timestamp": {
+                            "bsonType": "date"
+                          }
+                        },
+                        "required": ["status", "timestamp"]
+                      }
+                    },
+                    "type": {
+                      "bsonType": "string",
+                      "enum": ["delivery", "pickup"]
+                    },
+                    "userId": {
+                      "bsonType": "objectId"
                     }
                   },
-                  "shippingAddress": {
-                    "bsonType": "string"
-                  },
-                  "statusHistory": {
-                    "bsonType": "array",
-                    "items": {
-                      "additionalProperties": false,
-                      "bsonType": "object",
-                      "properties": {
-                        "status": {
-                          "bsonType": "string"
-                        },
-                        "timestamp": {
-                          "bsonType": "date"
-                        }
-                      },
-                      "required": ["status", "timestamp"]
-                    }
-                  },
-                  "type": {
-                    "bsonType": "string",
-                    "enum": ["delivery", "pickup"]
-                  },
-                  "userId": {
-                    "bsonType": "objectId"
-                  }
-                },
-                "required": ["_id", "items", "shippingAddress", "statusHistory", "type", "userId"]
+                  "required": ["_id", "items", "shippingAddress", "statusHistory", "type", "userId"]
+                }
               }
             }
           ]
@@ -370,83 +372,85 @@
             },
             {
               "kind": "field",
-              "field": "options.validator.$jsonSchema",
+              "field": "options.validator",
               "op": "$eq",
               "value": {
-                "additionalProperties": false,
-                "bsonType": "object",
-                "properties": {
-                  "_id": {
-                    "bsonType": "objectId"
-                  },
-                  "articleType": {
-                    "bsonType": "string"
-                  },
-                  "brand": {
-                    "bsonType": "string"
-                  },
-                  "code": {
-                    "bsonType": "string"
-                  },
-                  "description": {
-                    "bsonType": "string"
-                  },
-                  "embedding": {
-                    "bsonType": "array",
-                    "items": {
-                      "bsonType": "double"
+                "$jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "articleType": {
+                      "bsonType": "string"
+                    },
+                    "brand": {
+                      "bsonType": "string"
+                    },
+                    "code": {
+                      "bsonType": "string"
+                    },
+                    "description": {
+                      "bsonType": "string"
+                    },
+                    "embedding": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "double"
+                      }
+                    },
+                    "image": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "url": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": ["url"]
+                    },
+                    "name": {
+                      "bsonType": "string"
+                    },
+                    "price": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "amount": {
+                          "bsonType": "double"
+                        },
+                        "currency": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    },
+                    "primaryCategory": {
+                      "bsonType": "string"
+                    },
+                    "status": {
+                      "bsonType": "string",
+                      "enum": ["active", "discontinued", "out-of-stock"]
+                    },
+                    "subCategory": {
+                      "bsonType": "string"
                     }
                   },
-                  "image": {
-                    "additionalProperties": false,
-                    "bsonType": "object",
-                    "properties": {
-                      "url": {
-                        "bsonType": "string"
-                      }
-                    },
-                    "required": ["url"]
-                  },
-                  "name": {
-                    "bsonType": "string"
-                  },
-                  "price": {
-                    "additionalProperties": false,
-                    "bsonType": "object",
-                    "properties": {
-                      "amount": {
-                        "bsonType": "double"
-                      },
-                      "currency": {
-                        "bsonType": "string"
-                      }
-                    },
-                    "required": ["amount", "currency"]
-                  },
-                  "primaryCategory": {
-                    "bsonType": "string"
-                  },
-                  "status": {
-                    "bsonType": "string",
-                    "enum": ["active", "discontinued", "out-of-stock"]
-                  },
-                  "subCategory": {
-                    "bsonType": "string"
-                  }
-                },
-                "required": [
-                  "_id",
-                  "articleType",
-                  "brand",
-                  "code",
-                  "description",
-                  "image",
-                  "name",
-                  "price",
-                  "primaryCategory",
-                  "status",
-                  "subCategory"
-                ]
+                  "required": [
+                    "_id",
+                    "articleType",
+                    "brand",
+                    "code",
+                    "description",
+                    "image",
+                    "name",
+                    "price",
+                    "primaryCategory",
+                    "status",
+                    "subCategory"
+                  ]
+                }
               }
             }
           ]

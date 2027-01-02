@@ -39,6 +39,7 @@ import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
+import { removedConditionsWarning } from './mongo-removed-conditions';
 import {
   type DiscriminatorFilter,
   type OrderedRewrite,
@@ -73,6 +74,7 @@ import {
 } from './mongo-type-changes';
 import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
+import { onlyAdds, withoutUndeclaredObjects } from './mongo-undeclared-objects';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -88,7 +90,7 @@ export type PlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: FrameworkOpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator change that removes conditions somebody added by hand. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -97,7 +99,7 @@ type MongoPlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: OpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator change that removes conditions somebody added by hand. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -210,7 +212,8 @@ function planMongoCalls(
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
   const schema = mongoSchemaOf(options.schema);
-  const schemas = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  const compared = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  const schemas = onlyAdds(options.policy) ? withoutUndeclaredObjects(compared) : compared;
 
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -244,6 +247,18 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
+    const conditions = schemas.origin.collection(collName)?.validator?.otherConditions;
+    if (conditions !== undefined && planned.validatorOps.length > 0) {
+      warnings.push(
+        removedConditionsWarning(collName, conditions, {
+          before: schemas.origin.collection(collName)?.validator ?? {},
+          after: schemas.destination.collection(collName)?.validator ?? {
+            validationLevel: 'strict',
+            validationAction: 'error',
+          },
+        }),
+      );
+    }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);

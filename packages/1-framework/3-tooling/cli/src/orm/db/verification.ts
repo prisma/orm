@@ -259,6 +259,8 @@ export function schemaVerdictDiagnostic(inputs: {
   readonly space: string | undefined;
   /** The spaces whose contract the database does not provide for, in this run. */
   readonly refusingSpaces: readonly string[];
+  /** The warnings about what `db update` would delete. They don't fail the check, but the next actions are about them, too. */
+  readonly deletedWarnings: readonly SchemaDiffIssue[];
   readonly nextActions: readonly NextAction[];
 }): Diagnostic {
   const code = inputs.result.code;
@@ -268,7 +270,7 @@ export function schemaVerdictDiagnostic(inputs: {
     code: dotted ? code : 'CONTRACT.VERIFY_FAILED',
     severity: 'error',
     summary: inputs.result.summary,
-    ...ifDefined('why', schemaVerdictWhy(issues, inputs.refusingSpaces)),
+    ...ifDefined('why', schemaVerdictWhy(issues, inputs.refusingSpaces, inputs.deletedWarnings)),
     nextActions: inputs.nextActions,
     meta: {
       ...(inputs.space === undefined ? {} : { spaceId: inputs.space }),
@@ -281,6 +283,7 @@ export function schemaVerdictDiagnostic(inputs: {
 function schemaVerdictWhy(
   issues: readonly SchemaDiffIssue[],
   refusingSpaces: readonly string[],
+  deletedWarnings: readonly SchemaDiffIssue[],
 ): string | undefined {
   const drift = driftIssues(issues);
   if (drift.length === 0) return undefined;
@@ -290,7 +293,17 @@ function schemaVerdictWhy(
   if (isRefusingSpaces(refusingSpaces)) {
     return `${databaseRefusedWhy(refusingSpaces)} ${schemaIssuesWhy('The live schema differs', drift)}`;
   }
-  return schemaIssuesWhy('The live schema differs', drift);
+  return [
+    schemaIssuesWhy('The live schema differs', drift),
+    ...(deletedWarnings.length === 0
+      ? []
+      : [
+          schemaIssuesWhy(
+            "Beside the application's contract, the database also has, as a warning",
+            deletedWarnings,
+          ),
+        ]),
+  ].join(' ');
 }
 
 /**
@@ -308,6 +321,7 @@ export type SchemaDriftRecovery =
  * contract to describe the database is offered when some issue is not one the database may only
  * have stored in its own form, or there is none. An issue whose cause is
  * `in-progress` adds only the advice to wait; other issues still add their own actions.
+ * Where `db update` would delete something, deciding whether that may go comes before the command.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
  * `db migrate` refuse the database until the database or a contract changes as its refusal says.
  */
@@ -317,6 +331,10 @@ export function schemaDriftNextActions(inputs: {
   readonly issues: readonly SchemaDiffIssue[];
   readonly recovery: SchemaDriftRecovery;
   readonly databaseRefused: boolean;
+  /** Whether `db update` would delete something that only the database has, in the application's contract. It brings every contract up to date, so the question comes before it also when another one failed. */
+  readonly dbUpdateDeletes: boolean;
+  /** Why `db update` deletes none of the differences, if each is something that only the database has: the control policy of the object excludes it, or it belongs to an extension, whose objects only the extension's migrations change. */
+  readonly leftByDbUpdate: 'control-policy' | 'extension' | undefined;
   /** The command line whose `--config` and `--db` the `db update` it advises repeats. */
   readonly invocation: CliInvocation | undefined;
 }): readonly NextAction[] {
@@ -341,8 +359,37 @@ export function schemaDriftNextActions(inputs: {
   const other =
     issues.length === 0 ||
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
+  if (inputs.leftByDbUpdate !== undefined) {
+    const reason =
+      inputs.leftByDbUpdate === 'extension'
+        ? 'db update changes this only by a migration of the extension'
+        : 'db update leaves this as it is';
+    return [
+      runCommandAction(
+        `${reason}. Without --strict, db verify accepts or only warns about most of what no contract has`,
+        cliCommand(inputs.invocation, 'db verify'),
+      ),
+      chooseAction('Or, if it may go, remove it from the database by hand'),
+      chooseAction(
+        `Or, if a contract can hold what is there, change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
+      ),
+    ];
+  }
+  const deletes = recovery.kind === 'db-update' && inputs.dbUpdateDeletes;
+  const orWhen = [
+    'Or',
+    ...(storedForm || inProgress ? ['for the other issues'] : []),
+    ...(deletes ? ['if a contract can hold what is there'] : []),
+  ];
   return [
     ...wait,
+    ...(deletes
+      ? [
+          chooseAction(
+            'Decide first whether what only the database has may be deleted, because db update deletes it',
+          ),
+        ]
+      : []),
     ...(storedForm
       ? [
           chooseAction(
@@ -353,7 +400,9 @@ export function schemaDriftNextActions(inputs: {
     ...(recovery.kind === 'db-update'
       ? [
           runCommandAction(
-            `Change the database to match the contract, then ${verb} again`,
+            deletes
+              ? `If it may be deleted, change the database to match the contract, then ${verb} again`
+              : `Change the database to match the contract, then ${verb} again`,
             cliCommand(
               inputs.invocation,
               'db update',
@@ -373,9 +422,7 @@ export function schemaDriftNextActions(inputs: {
     ...(other
       ? [
           chooseAction(
-            storedForm || inProgress
-              ? `Or, for the other issues, change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`
-              : `Or change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
+            `${orWhen.join(', ')}${orWhen.length > 1 ? ',' : ''} change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
           ),
         ]
       : []),
