@@ -94,4 +94,23 @@ describe('mongoSchemaToView indexes', () => {
       ['index-users-User_email_idx', 'User_email_idx'],
     ]);
   });
+
+  it('says that an index is not finished', () => {
+    const email = new MongoSchemaIndex({
+      name: 'email_1',
+      keys: [{ field: 'email', direction: 1 }],
+      building: true,
+    });
+    const view = mongoSchemaToView(
+      new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
+        fromDatabase: true,
+      }),
+    );
+
+    const index = view.root.children?.[0]?.children?.[0];
+    expect({
+      label: index?.labelParts.map(({ text }) => text).join(''),
+      meta: index?.meta,
+    }).toMatchObject({ label: 'index (email) (not finished)', meta: { building: true } });
+  });
 });

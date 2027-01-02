@@ -304,6 +304,11 @@ function showPresentations(inputs: {
               text: `The following ${count} migration${count === 1 ? '' : 's'} will run:`,
             },
             { kind: 'drawing' as const, lines: toneDrawing(runList.join('\n')) },
+            {
+              kind: 'summary' as const,
+              status: 'info' as const,
+              text: "From the database, a dry run reads only Prisma's own records. The run can still stop, for example because of the database's version, missing permissions or the data.",
+            },
           ]),
       ...leftoverSignatureBlocks(
         inputs.signaturesToRemove,

@@ -126,6 +126,30 @@ describe('diffMongoSchemas', () => {
       ]);
     });
 
+    it('fails on an unfinished index, and says so', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const unfinished = new MongoSchemaIndex({ name: 'email_1', keys, building: true });
+      const live = ir({ users: coll('users', { indexes: [unfinished] }) });
+      const wanted = idx(keys);
+      const result = diffMongoSchemasManaged(
+        live,
+        ir({ users: coll('users', { indexes: [wanted] }) }),
+        false,
+      );
+
+      expect(result.failures).toEqual([
+        {
+          path: ['users', 'index:email_1'],
+          expected: wanted,
+          actual: unfinished,
+          explanation: {
+            text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.',
+            cause: 'in-progress',
+          },
+        },
+      ]);
+    });
+
     it('warns on extra index in non-strict mode', () => {
       const live = ir({
         users: coll('users', { indexes: [idx([{ field: 'email', direction: 1 }])] }),

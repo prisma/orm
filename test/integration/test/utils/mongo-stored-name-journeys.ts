@@ -29,8 +29,11 @@ export interface MongoJourney {
   origin: string | undefined;
 }
 
-/** Starts a replica set for the file and gives each journey a project and a database of its own. */
-export function useMongoJourneys(prefix: string): (dbName: string) => MongoJourney {
+/** Starts a replica set for the file, with `serverArgs` for its server, and gives each journey a project and a database of its own. */
+export function useMongoJourneys(
+  prefix: string,
+  serverArgs: readonly string[] = [],
+): (dbName: string) => MongoJourney {
   let replSet: MongoMemoryReplSet | undefined;
   let client: MongoClient | undefined;
   const created = new Set<string>();
@@ -40,7 +43,7 @@ export function useMongoJourneys(prefix: string): (dbName: string) => MongoJourn
       instanceOpts: [
         { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
       ],
-      replSet: { count: 1, storageEngine: 'wiredTiger' },
+      replSet: { count: 1, storageEngine: 'wiredTiger', args: [...serverArgs] },
     });
     client = new MongoClient(replSet.getUri());
     await client.connect();
