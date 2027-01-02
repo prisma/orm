@@ -528,7 +528,7 @@ describe('encodeBsonValues', () => {
             distanceField: 'distance',
           },
         },
-        { $project: { size: { $numberLong: '5' } } },
+        { $project: { size: { $literal: { $numberLong: '5' } } } },
         {
           $bucket: {
             groupBy: '$at',

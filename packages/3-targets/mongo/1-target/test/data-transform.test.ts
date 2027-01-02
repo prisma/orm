@@ -239,6 +239,28 @@ describe('dataTransform', () => {
   });
 });
 
+it('stores a constant with $literal where MongoDB would read it as something else', () => {
+  const operation = dataTransform('t', {
+    run: () => ({
+      collection: 'users',
+      command: new AggregateCommand('users', [
+        new MongoProjectStage({ n: MongoAggLiteral.of(5) }),
+        new MongoAddFieldsStage({ a: MongoAggLiteral.of({ b: 1 }) }),
+        new MongoOutStage('copies'),
+      ]),
+      meta: makePlanMeta(),
+    }),
+  });
+  expect(operation.run[0]?.command).toMatchObject({
+    kind: 'rawAggregate',
+    pipeline: [
+      { $project: { n: { $literal: 5 } } },
+      { $addFields: { a: { $literal: { b: 1 } } } },
+      { $out: 'copies' },
+    ],
+  });
+});
+
 describe('the check of a transform that inserts', () => {
   const insert = (collection: string): MongoQueryPlan => ({
     collection,

@@ -1379,7 +1379,7 @@ describe('MongoMigrationRunner, a data transform whose check does not find what 
 
   it('calls an upsert an upsert', async () => {
     const { why } = await failureOf(
-      new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, true),
+      new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, { upsert: true }),
     );
     expect(why).toContain('What the upsert wrote stays in collection users');
   });

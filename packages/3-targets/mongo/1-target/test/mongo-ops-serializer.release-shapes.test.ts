@@ -197,6 +197,19 @@ describe('a query of the query builder that 8.0.1 stored and no release can read
     expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
   });
 
+  it('still reads an addFields stage, because 8.0.1 applied such a migration when its check found nothing to do', () => {
+    const copy = {
+      kind: 'aggregate',
+      collection: 'users',
+      pipeline: [
+        { kind: 'addFields', fields: { a: { kind: 'literal', value: { b: 1 } } } },
+        { kind: 'merge', into: 'guests' },
+      ],
+    };
+    const [read] = deserializeMongoOps([operation({ run: [builderPlan(copy)] })]);
+    expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
+  });
+
   it('still reads a raw insert whose check expects to find a document, which dataTransform refuses', () => {
     const source = {
       collection: 'users',

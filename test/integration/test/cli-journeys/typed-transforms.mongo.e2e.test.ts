@@ -196,9 +196,7 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
   it('copies documents, with a check that looks for those without a copy', async () => {
     const journey = await initialized('typed_copy');
     const orders = journey.db.collection('orders');
-    await orders.insertMany(
-      ['closed', 'closed', 'open'].map((step, n) => ({ step, n, tags: [] })),
-    );
+    await orders.insertMany(['closed', 'closed', 'open'].map((step, n) => ({ step, n, tags: [] })));
     const archive = journey.db.collection('archive');
     const copied = await orders.findOne({ n: 0 });
     await archive.insertOne({ ...copied, n: 10 });

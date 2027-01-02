@@ -87,6 +87,8 @@ import { acc, fn } from '@prisma/orm-mongo/query-builder';
 
 `fn` is a namespace of typed expression helpers (`fn.toUpper(...)`, `fn.concat(...)`, `fn.literal(...)`); `acc` is the parallel namespace of accumulators (`acc.sum(...)`, `acc.count(...)`, …). Both produce `MongoAggExpr` AST nodes under the hood, but you rarely need to think about that.
 
+`fn.literal(value)` stands for that value, and never for a flag, a field or a list of operands. In `project`, `1` returns the stored field, and `fn.literal(1)` returns the number 1. In `addFields`, and in `f.stage.set` of an update, `fn.literal({ b: 1 })` replaces the document that the field holds. To leave `_id` out, add `.pipe(new MongoProjectStage({ _id: 0 }))`.
+
 ### Filter, sort, paginate
 
 ```ts

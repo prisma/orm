@@ -36,6 +36,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     return `$${expr.path}`;
   },
 
+  // A constant that is unambiguous in most places. `lowerProjectionValue`, `lowerAddedField` and `lowerOnlyOperand` ask for `$literal` where MongoDB reads more bare values as something else.
   literal(expr) {
     return needsLiteralWrap(expr.value) ? { $literal: expr.value } : expr.value;
   },
@@ -47,8 +48,10 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
       loweredArgs = args.map((a) => lowerAggExpr(a));
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
+    } else if ((expr.op === '$literal' || expr.op === '$const') && args.kind === 'literal') {
+      loweredArgs = args.value;
     } else {
-      loweredArgs = lowerAggExpr(args);
+      loweredArgs = lowerOnlyOperand(expr.op, args);
     }
     return { [expr.op]: loweredArgs };
   },
@@ -60,7 +63,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     if (isRecordArgs(expr.arg)) {
       return { [expr.op]: lowerExprRecord(expr.arg) };
     }
-    return { [expr.op]: lowerAggExpr(expr.arg) };
+    return { [expr.op]: lowerOnlyOperand(expr.op, expr.arg) };
   },
 
   cond(expr) {
@@ -137,6 +140,36 @@ export function lowerAggExpr(expr: MongoAggExpr): unknown {
   return expr.accept(aggExprLoweringVisitor);
 }
 
+/** The operators that take either a date or a document with the named arguments `date` and `timezone`. */
+const DATE_PART_OPERATORS: ReadonlySet<string> = new Set([
+  '$year',
+  '$month',
+  '$dayOfMonth',
+  '$dayOfWeek',
+  '$dayOfYear',
+  '$hour',
+  '$minute',
+  '$second',
+  '$millisecond',
+  '$week',
+  '$isoWeek',
+  '$isoWeekYear',
+  '$isoDayOfWeek',
+]);
+
+function isDocumentOrArray(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !(value instanceof Date);
+}
+
+/** MongoDB takes a bare array in this place for the list of operands, and a bare document for the named arguments of an operator. Only the date operators also take a value there, so elsewhere a document stays bare. */
+function lowerOnlyOperand(op: string, expr: MongoAggExpr): unknown {
+  if (expr.kind !== 'literal') return lowerAggExpr(expr);
+  const misread = DATE_PART_OPERATORS.has(op)
+    ? isDocumentOrArray(expr.value)
+    : Array.isArray(expr.value);
+  return misread ? { $literal: expr.value } : lowerAggExpr(expr);
+}
+
 /** A filter as MongoDB takes it, with each `MongoParamRef` left in place for the codec that encodes it. */
 export function structuralLowerFilter(filter: MongoFilterExpr): Record<string, unknown> {
   switch (filter.kind) {
@@ -194,9 +227,18 @@ function lowerExprRecord(
   );
 }
 
+/** MongoDB reads a bare number or boolean in `$project` as a flag to include or exclude the field, and a bare document as a projection of its members. */
 function lowerProjectionValue(value: MongoProjectionValue): unknown {
   if (typeof value === 'number') return value;
-  return lowerAggExpr(value);
+  return value.kind === 'literal' ? { $literal: value.value } : lowerAggExpr(value);
+}
+
+/** MongoDB merges a bare document into the one that the field holds. Every expression is lowered first, also a constant: a stage that 8.0.1 stored has plain JSON here, in which dates and ids are text, and lowering it has to fail. */
+function lowerAddedField(expr: MongoAggExpr): unknown {
+  const lowered = lowerAggExpr(expr);
+  return expr.kind === 'literal' && isDocumentOrArray(expr.value)
+    ? { $literal: expr.value }
+    : lowered;
 }
 
 function lowerWindowField(wf: MongoWindowField): Record<string, unknown> {
@@ -257,7 +299,7 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
         },
       };
     case 'addFields':
-      return { $addFields: lowerExprRecord(stage.fields) };
+      return { $addFields: mapFields(stage.fields, lowerAddedField) };
     case 'replaceRoot':
       return { $replaceRoot: { newRoot: lowerAggExpr(stage.newRoot) } };
     case 'count':

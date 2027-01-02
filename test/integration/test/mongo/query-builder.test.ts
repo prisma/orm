@@ -15,11 +15,12 @@ import {
   MongoFieldFilter,
   MongoLimitStage,
   MongoMatchStage,
+  MongoProjectStage,
   type MongoQueryPlan,
   MongoRedactStage,
   MongoSortStage,
 } from '@internal/mongo-query-ast/execution';
-import { acc, fn } from '@internal/mongo-query-builder';
+import { acc, type DocField, fn } from '@internal/mongo-query-builder';
 import { describe, expect, it } from 'vitest';
 import { describeWithMongoDB } from './setup';
 
@@ -357,6 +358,147 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ name: 'Laptop' });
       expect((results[0] as Row)['discountedPrice']).toBeCloseTo(899.1);
+    });
+  });
+
+  // ---------- Constants ----------
+
+  describe('a constant', () => {
+    const numbers = [
+      ['0', 0],
+      ['1', 1],
+      ['5', 5],
+      ['-1.5', -1.5],
+    ] as const;
+
+    it.each([
+      ...numbers.map(([name, value]) => [name, fn.literal(value), value] as const),
+      ['true', fn.literal(true), true] as const,
+      ['false', fn.literal(false), false] as const,
+      ['a string', fn.literal('hi'), 'hi'] as const,
+      ['an array', fn.literal<DocField>([1, 0]), [1, 0]] as const,
+      ['a document', fn.literal<DocField>({ b: 1 }), { b: 1 }] as const,
+      ['a document with a 0', fn.literal<DocField>({ b: 0 }), { b: 0 }] as const,
+      ['an empty document', fn.literal<DocField>({}), {}] as const,
+    ])('is the value of a projected field: %s', async (_name, constant, value) => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .project(() => ({ price: constant }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), price: value }]);
+    });
+
+    it('replaces the document that a field holds', async () => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .addFields(() => ({ details: fn.literal<DocField>({ old: 1 }) }))
+          .addFields(() => ({ details: fn.literal<DocField>({ b: 1 }) }))
+          .project('details')
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), details: { b: 1 } }]);
+    });
+
+    it('replaces the stored document in an update with f.stage.set', async () => {
+      await seed();
+
+      const replace = (details: Record<string, number>) =>
+        exec(
+          products()
+            .match((f) => f.name.eq('Laptop'))
+            .updateMany((f) => [f.stage.set({ details: fn.literal<DocField>(details).node })]),
+        );
+      await replace({ old: 1 });
+      await replace({ b: 1 });
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .addFields((f) => ({ details: f.rawPath('details') }))
+          .project('details')
+          .build(),
+      );
+      expect(results).toEqual([{ _id: expect.anything(), details: { b: 1 } }]);
+    });
+
+    it('is the value of a projected _id, and a raw stage leaves _id out', async () => {
+      await seed();
+      const laptop = products().match((f) => f.name.eq('Laptop'));
+
+      expect(
+        await exec(laptop.project(() => ({ _id: fn.literal(0), name: 1 as const })).build()),
+      ).toEqual([{ _id: 0, name: 'Laptop' }]);
+      expect(
+        await exec(
+          laptop
+            .project('name')
+            .pipe(new MongoProjectStage({ _id: 0 }))
+            .build(),
+        ),
+      ).toEqual([{ name: 'Laptop' }]);
+    });
+
+    it.each([
+      ['year', fn.year],
+      ['month', fn.month],
+      ['dayOfMonth', fn.dayOfMonth],
+      ['hour', fn.hour],
+      ['minute', fn.minute],
+      ['second', fn.second],
+      ['millisecond', fn.millisecond],
+    ] as const)('is no set of named arguments when it is a document: %s', async (_name, part) => {
+      await seed();
+
+      await expect(
+        exec(
+          products()
+            .project(() => ({ value: part(fn.literal<DocField>({ date: new Date(0) })) }))
+            .build(),
+        ),
+      ).rejects.toThrow("can't convert from BSON type object to Date");
+    });
+
+    it.each([
+      ['isArray of an array with one item', fn.isArray(fn.literal<DocField>([1])), true] as const,
+      ['size of an array with two items', fn.size(fn.literal<DocField>([1, 2])), 2] as const,
+      [
+        'reverseArray of a nested array',
+        fn.reverseArray(fn.literal<DocField>([[1, 2]])),
+        [[1, 2]],
+      ] as const,
+    ])('is one operand when it is an array: %s', async (_name, value, expected) => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .project(() => ({ value }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), value: expected }]);
+    });
+
+    it('is one operand of an accumulator when it is an array', async () => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .group(() => ({ _id: null, lists: acc.push(fn.literal<DocField>([1, 2])) }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: null, lists: [[1, 2]] }]);
     });
   });
 
