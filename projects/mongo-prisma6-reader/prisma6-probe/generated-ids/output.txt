@@ -67,19 +67,6 @@ Running generate... (Use --skip-generate to skip the generators)
 Running generate... - Prisma Client
 ✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
 .3_prisma@6.19.3/node_modules/@prisma/client in 62ms
-=== push ignored
-Prisma schema loaded from ignored.prisma
-Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
-Applying the following changes:
-[+] Collection `User`
-[+] Collection `Post`
-[+] Collection `Comment`
-[+] Collection `Profile`
-[+] Unique index `Profile_userId_key` on ({"userId":1})
-🚀  Your database indexes are now in sync with your Prisma schema. Done in 64ms
-Running generate... (Use --skip-generate to skip the generators)
-Running generate... - Prisma Client
-✔ Generated Prisma Client (v6.19.3) to ./ignored-client in 35ms
 === run
 upsert by id {"id":"01b05b13-75a9-4daa-84b9-21f837206ce3","token":"01a2a924-7cc6-7741-89c3-35e73c45b1ec","label":"new"}
 an id and an optional field set to null {"id":"own","code":null}
@@ -95,7 +82,3 @@ Ulid [{"_id":"01MAMJ8Z5N35YSKTZZQ166C2EN"},{"_id":"01MAMJ8Z5QKADS5F5N8K20KWQE"},
 Nanoid [{"_id":"Np5m_Kck0EUmJlXBjjz4t","slug":"4SrX5k_K"},{"_id":"A9TVCSYYDjscIYWp73DyI","slug":"wPwCct5L"},{"_id":"NtDW3djpFHydn-dABqta7","slug":"6ZbW8Ku4"}]
 Event [{"_id":"cmy1ulkg10009l1xf74psen3j","uuidId":"5d2cc26f-0377-44bb-9d50-aa4481090e0b"},{"_id":"cmy1ulkg1000al1xfxnl2g70s","uuidId":"5d2cc26f-0377-44bb-9d50-aa4481090e0b"}]
 children of the parent 2
-include User.posts while its other side is @ignore FAILS  Unknown field `posts` for include statement on model `User`. Available options are marked with ?.
-include User.comments while its other side is @ignore FAILS  Unknown field `comments` for include statement on model `User`. Available options are marked with ?.
-include User.profile while its other side is @ignore FAILS  Unknown field `profile` for include statement on model `User`. Available options are marked with ?.
-create a Post whose relation is @ignore {"id":"p","authorId":"u"}

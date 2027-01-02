@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Prisma 8 — Architecture Overview"
+description: "Decides the guiding principles, such as contract first, thin core and fat targets, explicit over implicit, and that no warning gives advice that the user can't follow. It also decides which way packages may depend on each other. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old."
+x-belongs-to: "/design/overview.md"
+---
+
 # Prisma 8 — Architecture Overview
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Overview](design/overview.md). <!-- recall -->
 
 ## Agent-First ORM
 
@@ -24,7 +33,7 @@ We don’t execute intent directly; we compile it into immutable Plans. Every qu
 Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while targets, adapters and extension packs carry dialect logic. A contract lists the capabilities it requires: signing checks that the database's version provides the contract's `db.` capabilities, and the client checks its connection against the contract's `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core (ADR 005, ADR 112, [ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### The framework provides affordances; targets implement specifics
-The framework's job is to encode behaviour as *affordances* — interfaces, abstract base classes, shape constraints, SPI contracts (`IRNode`, `Namespace`, `Storage`, `ContractSerializer`, `SchemaVerifier`, `AuthoringContributions.entities`). Targets fill in *specifics* — rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction; the framework never branches on target identity, never carries target-shape fields on framework types, and never implements behaviour the target should implement. The three-layer polymorphic IR (framework interface → family abstract base → target concrete classes) and the entities contribution mechanism are the structural reifications of this principle. See [Three-layer polymorphic IR](architecture%20docs/patterns/three-layer-polymorphic-ir.md) and [SPI at the lowest consuming layer](architecture%20docs/patterns/spi-at-lowest-consuming-layer.md).
+The framework's job is to encode behaviour as *affordances* — interfaces, abstract base classes, shape constraints, SPI contracts (`IRNode`, `Namespace`, `Storage`, `ContractSerializer`, `SchemaVerifier`, `AuthoringContributions.entities`). Targets fill in *specifics* — rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction; the framework never branches on target identity, never carries target-shape fields on framework types, and never implements behaviour the target should implement. The three-layer polymorphic IR (framework interface → family abstract base → target concrete classes) and the entities contribution mechanism are the structural reifications of this principle. See [the contract's class hierarchy](architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy) and [ADR 185](architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md).
 
 ### Familiar with one target, fluent in another
 Because every target consumes the same framework affordances, a developer fluent in one target reads any other target the same way. Learning the second target is learning its *specifics*, not a new architecture: the verifier interface is the same shape across SQL and Mongo families; the hydrator dispatches the same way; the namespace mental model carries even though the underlying object differs (Postgres `schema`, MySQL `database`, Mongo `db`). The framework's affordances produce a common form; the targets fill in their content. This is what makes ecosystem extensibility scale — third-party targets (Cockroach extending Postgres, MongoDB Atlas extending Mongo) inherit the form without inventing a new architecture.
@@ -36,13 +45,16 @@ User-facing APIs speak in application-domain terms — models, fields, relations
 No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. Strategies are chosen explicitly via hints, annotations, and capability checks. The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018)
 
 ### Compose, don’t configure
-Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
+Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 112), and middleware observes and intercepts what the runtime does (ADR 271)
 
 ### Modular, composable packages
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
 
 ### Feedback before execution
 Fast, targeted feedback at authoring, planning, and execution time. Offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 021, ADR 333)
+
+### Advice the user can follow
+Prisma gives no warning whose advice the user it reaches can't follow. Nothing they do would make it go away, and it teaches them to ignore the warnings that matter. An error is still reported. So is a fault the user can deal with in another way: the warning then names that way. Prisma also still says what it left out or could not check, because the user would otherwise take the result for complete. A warning that only states a fact and advises nothing, such as a difference in an `observed` object, is still given ([ADR 224](architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md))
 
 ## Architecture at a Glance
 

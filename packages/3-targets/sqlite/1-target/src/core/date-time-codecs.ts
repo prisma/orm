@@ -5,7 +5,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -13,7 +12,7 @@ import {
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import type { Temporal } from 'temporal-spec';
 import { SqliteCodecDescriptor } from './codec-descriptor';
 import {
@@ -74,19 +73,17 @@ export const sqliteTimeTemporalEncode = (value: Temporal.PlainTime): string =>
   storedTextOfTemporal(TIME_TEMPORAL, value, sqliteTimeText);
 
 /** An instant read as `Temporal.Instant`, from any text or number `sqlite/datetime@1` reads, at millisecond precision. */
-export class SqliteDatetimeTemporalCodec extends CodecImpl<
+export class SqliteDatetimeTemporalCodec extends SyncCodecImpl<
   typeof SQLITE_DATETIME_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
-  string | number,
-  Temporal.Instant
+  string,
+  Temporal.Instant,
+  string | number | bigint
 > {
-  async toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string {
     return sqliteDatetimeTemporalEncode(value);
   }
-  async fromWire(
-    wire: string | number | bigint,
-    _ctx: CodecCallContext,
-  ): Promise<Temporal.Instant> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): Temporal.Instant {
     const milliseconds = sqliteInstantMilliseconds(this.id, wire);
     return requireTemporal({ codecId: this.id, operation: 'decode' }).Instant.fromEpochMilliseconds(
       milliseconds,
@@ -128,16 +125,17 @@ sqliteDatetimeTemporalColumn satisfies ColumnHelperFor<SqliteDatetimeTemporalDes
 sqliteDatetimeTemporalColumn satisfies ColumnHelperForStrict<SqliteDatetimeTemporalDescriptor>;
 
 /** An instant read as the text `sqlite/datetime` stores, `2024-01-01T00:00:00.000Z`, from any text or number `sqlite/datetime@1` reads. A write converts ISO 8601 text with any UTC offset to that form. */
-export class SqliteDatetimeStringCodec extends CodecImpl<
+export class SqliteDatetimeStringCodec extends SyncCodecImpl<
   typeof SQLITE_DATETIME_STRING_CODEC_ID,
   readonly ['equality', 'order'],
-  string | number,
-  string
+  string,
+  string,
+  string | number | bigint
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, sqliteDatetimeTextAtMilliseconds);
   }
-  async fromWire(wire: string | number | bigint, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): string {
     return new Date(sqliteInstantMilliseconds(this.id, wire)).toISOString();
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -177,16 +175,16 @@ sqliteDatetimeStringColumn satisfies ColumnHelperFor<SqliteDatetimeStringDescrip
 sqliteDatetimeStringColumn satisfies ColumnHelperForStrict<SqliteDatetimeStringDescriptor>;
 
 /** A calendar date read as the text `sqlite/date` stores, `2024-02-29`. */
-export class SqliteDateStringCodec extends CodecImpl<
+export class SqliteDateStringCodec extends SyncCodecImpl<
   typeof SQLITE_DATE_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, sqliteDateText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, sqliteDateText);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -222,16 +220,16 @@ sqliteDateStringColumn satisfies ColumnHelperFor<SqliteDateStringDescriptor>;
 sqliteDateStringColumn satisfies ColumnHelperForStrict<SqliteDateStringDescriptor>;
 
 /** A calendar date read as `Temporal.PlainDate`. */
-export class SqliteDateTemporalCodec extends CodecImpl<
+export class SqliteDateTemporalCodec extends SyncCodecImpl<
   typeof SQLITE_DATE_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainDate
 > {
-  async toWire(value: Temporal.PlainDate, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainDate, _ctx: CodecCallContext): string {
     return sqliteDateTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDate> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDate {
     return temporalFromStoredText(
       DATE_TEMPORAL,
       storedTextFromWire(this.id, wire, sqliteDateText),
@@ -270,16 +268,16 @@ sqliteDateTemporalColumn satisfies ColumnHelperFor<SqliteDateTemporalDescriptor>
 sqliteDateTemporalColumn satisfies ColumnHelperForStrict<SqliteDateTemporalDescriptor>;
 
 /** A time of day read as the text `sqlite/time` stores, `09:30:00.000`. A write pads text with fewer fraction digits to three. */
-export class SqliteTimeStringCodec extends CodecImpl<
+export class SqliteTimeStringCodec extends SyncCodecImpl<
   typeof SQLITE_TIME_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, sqliteTimeText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, sqliteTimeText);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -315,16 +313,16 @@ sqliteTimeStringColumn satisfies ColumnHelperFor<SqliteTimeStringDescriptor>;
 sqliteTimeStringColumn satisfies ColumnHelperForStrict<SqliteTimeStringDescriptor>;
 
 /** A time of day read as `Temporal.PlainTime`. */
-export class SqliteTimeTemporalCodec extends CodecImpl<
+export class SqliteTimeTemporalCodec extends SyncCodecImpl<
   typeof SQLITE_TIME_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainTime
 > {
-  async toWire(value: Temporal.PlainTime, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainTime, _ctx: CodecCallContext): string {
     return sqliteTimeTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainTime> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainTime {
     return temporalFromStoredText(
       TIME_TEMPORAL,
       storedTextFromWire(this.id, wire, sqliteTimeText),
@@ -363,16 +361,16 @@ sqliteTimeTemporalColumn satisfies ColumnHelperFor<SqliteTimeTemporalDescriptor>
 sqliteTimeTemporalColumn satisfies ColumnHelperForStrict<SqliteTimeTemporalDescriptor>;
 
 /** A length of time read as the ISO 8601 duration it was written as, `PT1H30M`. Its text does not sort in the order of the durations, so it offers no order. */
-export class SqliteDurationStringCodec extends CodecImpl<
+export class SqliteDurationStringCodec extends SyncCodecImpl<
   typeof SQLITE_DURATION_STRING_CODEC_ID,
   readonly ['equality'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, sqliteDurationText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, sqliteDurationText);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {

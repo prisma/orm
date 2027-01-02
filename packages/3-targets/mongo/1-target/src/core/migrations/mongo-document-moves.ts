@@ -123,6 +123,7 @@ export function documentMoveOrder(input: DocumentMoveOrderInput): DocumentMoveOr
   const plan = collectionPlanOf(to, schemas, {
     contract: input.contract,
     fromContract: input.fromContract,
+    renamedCollections: new Map(input.collectionRenames.map(({ from, to }) => [from, to])),
   });
   const diff = plan.kind === 'planned' ? plan.diff : undefined;
   const renames = input.collectionRenames.filter(

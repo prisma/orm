@@ -26,6 +26,9 @@ model Post {
   seen      DateTime[] @default(now())
   shape     Unsupported("geometry")? @default(now())
   tier      Tier     @default(FREE)
+  subtitle  String   @default("none") @map("subtitle_text")
+  plan      Tier     @default(FREE) @map("plan_value")
+  answer    Answer   @default(true)
   address   Address
   other_address Address @default("{}")
 }
@@ -42,6 +45,7 @@ type Address {
   code    String   @default(auto()) @db.ObjectId
   tier    Tier     @default(FREE)
   point   Point    @default("{}")
+  zip     String   @default("0000") @map("zip_code")
 }
 
 type Point {
@@ -56,4 +60,9 @@ enum Tier {
 enum Role {
   USER
   ADMIN
+}
+
+enum Answer {
+  true @map("yes")
+  no
 }

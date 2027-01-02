@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A filter value that is `undefined` is refused"
+description: "In both ORM clients, `undefined` as a filter value is an error, at compile time where the types show it and always at run time. It means neither \"leave this out\", as in Prisma 7, nor \"is null\". Use `with` for an optional filter, and `null` for rows without a value. In written data, it leaves the field out, but a prepared parameter refuses it."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 351 — A filter value that is `undefined` is refused
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-21

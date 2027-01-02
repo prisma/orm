@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Namespace concretions address entities by coordinate"
+description: "In the contract, each namespace keeps what it contains under `entries`, by kind and then by name, such as `entries.table.user`. A kind has a name in the singular that says what a thing is, and not which package added it. So shared code finds any kind by the same path, also one that an extension adds, and needs no list of kinds. Nothing else may stand in `entries`."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 224 — Namespace concretions address entities by coordinate
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-03

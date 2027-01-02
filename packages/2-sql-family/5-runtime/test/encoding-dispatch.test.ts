@@ -4,8 +4,8 @@ import type {
   SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { encodeParam } from '../src/codecs/encoding';
 import { defineTestCodec } from './test-codec';
+import { encodeParam } from './utils';
 
 describe('encodeParam — CodecRef dispatch', () => {
   it('resolves via forCodecRef when paramRef.codec is populated', async () => {

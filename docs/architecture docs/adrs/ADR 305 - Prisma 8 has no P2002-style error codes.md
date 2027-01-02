@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `P2002`-style error codes"
+description: "Prisma 8 doesn't have the numbered error codes of Prisma 7, such as `P2002`, and never will. Use the `code` of the error instead, which is a name with a dot, as ADR 239 describes. Code that handles errors of Prisma 7 by number has to be rewritten."
+x-belongs-to: "/design/subjects/errors.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 305 — Prisma 8 has no `P2002`-style error codes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Errors](../../design/subjects/errors.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

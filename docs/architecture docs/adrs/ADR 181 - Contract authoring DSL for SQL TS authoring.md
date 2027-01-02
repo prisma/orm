@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract authoring DSL for SQL"
+description: "A SQL contract in TypeScript describes models, fields and relations first. Only what makes sense in SQL alone, such as table names and named indexes, stands in `.sql()`. Column names follow a naming strategy, models are referred to by typed values, and types come from the target and extensions. Only the side with the foreign key states it. Field presets were removed (ADR 275)."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 181 — Contract authoring DSL for SQL
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -204,7 +213,7 @@ Lowering validates the contract graph and produces actionable error messages for
 - [ADR 096 — TS-authored contract parity & purity rules](ADR%20096%20-%20TS-authored%20contract%20parity%20&%20purity%20rules.md) — contracts must be pure data with deterministic canonicalization
 - [ADR 170 — Pack-provided type constructors and field presets](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md) — the composition registry that provides the field vocabulary
 - [ADR 121 — Contract.d.ts structure and relation typing](ADR%20121%20-%20Contract.d.ts%20structure%20and%20relation%20typing.md) — emitted type structure this surface must continue to produce
-- [ADR 161 — Explicit foreign key constraint and index configuration](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md) — FK constraint and index toggle design
+- [ADR 161 — Explicit foreign key constraint and index configuration](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md) — foreign keys and the indexes that back them are discrete entities; `constraint` and `index` are authoring input only
 - [ADR 172 — Contract domain-storage separation](ADR%20172%20-%20Contract%20domain-storage%20separation.md) — the domain/storage separation that the model-first / SQL split reflects
 - [ADR 306 — One plain-data definition and one builder per family](ADR%20306%20-%20One%20plain-data%20definition%20and%20one%20builder%20per%20family.md) — the same shape for every family, with MongoDB's definition and builder
 - [ADR 182 — Unified contract representation](ADR%20182%20-%20Unified%20contract%20representation.md) — implemented: the former `ContractIR` / `ContractBase` split is replaced by a single `Contract<Storage, ModelStorage>` type; `ContractDefinition` remains the TS authoring seam before lowering to `Contract`

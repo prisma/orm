@@ -1,0 +1,46 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  name    String
+  posts   Post[]
+  profile Profile?
+  notes   Note[]
+  drafts  Draft[]
+  badge   Badge?
+
+  @@unique([id, name])
+}
+
+model Post {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   User?  @relation(fields: [authorId], references: [id])
+}
+
+model Profile {
+  id   String @id @map("_id") @db.ObjectId
+  user User?  @relation(fields: [id], references: [id])
+}
+
+model Note {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId   String @db.ObjectId
+  authorName String
+  author     User?  @relation(fields: [authorId, authorName], references: [id, name])
+}
+
+model Draft {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String? @db.ObjectId
+  author   User    @relation(fields: [authorId], references: [id])
+}
+
+model Badge {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String @unique @db.ObjectId
+  owner   User?  @relation(fields: [ownerId], references: [id])
+}

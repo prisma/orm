@@ -116,12 +116,8 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
   constructor(activity: StartActivity<K>, options: ClientActivityOptions<TContext>) {
     const computeContentHash = activity.contentHash;
     let contentHash: Promise<string> | undefined;
-    let id: string | undefined;
     this.activity = {
-      get id() {
-        id ??= crypto.randomUUID();
-        return id;
-      },
+      id: crypto.randomUUID(),
       kind: activity.kind,
       contentHash: () => {
         contentHash ??= computeContentHash();

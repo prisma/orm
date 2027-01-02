@@ -193,13 +193,35 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('refuses two generated fields of one model stored under one name, once', async () => {
+    expect(await diagnosticsOf('generated-conflict-one-model')).toEqual([
+      {
+        code: 'PSL_DUPLICATE_STORED_NAME',
+        message:
+          'Fields "User.created" and "User.updated" are both stored as "time". Prisma 6 refuses this too. Give each field its own stored name with @map.',
+        line: 9,
+      },
+    ]);
+  });
+
+  it('does not call an enum empty when the parser refused its members', async () => {
+    const lines = (await diagnosticsOf('enum-members-not-read')).map(({ code, line }) => ({
+      code,
+      line,
+    }));
+    expect(lines).toEqual([
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 12 },
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 13 },
+    ]);
+  });
+
   it('refuses a collection named __proto__', async () => {
     expect(await diagnosticsOf('collection-named-proto')).toEqual([
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
         message:
-          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name.',
-        line: undefined,
+          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name. Rename the collection in the database, with db.getCollection("__proto__").renameCollection("<new name>"), and write the new name in @@map. Stop the Prisma 6 app while you do both.',
+        line: 9,
       },
     ]);
   });
@@ -214,12 +236,15 @@ describe('the Prisma 6 reader on the contract builder', () => {
       7,
     ],
     ['a relation', 'relation-named-proto', 'A relation of model "User"', 'relation', 9],
+    ['a model', 'model-named-proto', 'A model', 'model', 6],
+    ['a composite type', 'composite-type-named-proto', 'A composite type', 'composite type', 11],
+    ['an enum', 'enum-named-proto', 'An enum', 'enum', 11],
     ['a back relation', 'back-relation-named-proto', 'A relation of model "User"', 'relation', 8],
   ])('refuses %s named __proto__, at its declaration', async (_, caseName, subject, kind, line) => {
     expect(await diagnosticsOf(caseName)).toEqual([
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a ${kind} of that name.`,
+        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${kind === 'enum' ? 'an' : 'a'} ${kind} of that name. Prisma 6 refuses this name too. Rename it.`,
         line,
       },
     ]);

@@ -1,0 +1,221 @@
+[
+  {
+    "id": "validator.posts.update",
+    "label": "Update validator on posts (added: note)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "collection posts exists",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "posts"
+        },
+        "expect": "exists",
+        "object": "collection \"posts\""
+      },
+      {
+        "description": "every document in posts fits the new validator",
+        "source": {
+          "collection": "posts",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "posts",
+            "pipeline": [
+              {
+                "$match": {
+                  "$nor": [
+                    {
+                      "$jsonSchema": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "_id": {
+                            "bsonType": "objectId"
+                          },
+                          "author": {
+                            "additionalProperties": false,
+                            "bsonType": "object",
+                            "properties": {
+                              "_id": {
+                                "bsonType": "objectId"
+                              },
+                              "email": {
+                                "bsonType": "string"
+                              }
+                            },
+                            "required": [
+                              "_id",
+                              "email"
+                            ]
+                          },
+                          "note": {
+                            "bsonType": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "title": {
+                            "bsonType": "string"
+                          }
+                        },
+                        "required": [
+                          "_id",
+                          "title"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [
+      {
+        "description": "modify posts",
+        "command": {
+          "kind": "collMod",
+          "collection": "posts",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "author": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "email": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "email"
+                  ]
+                },
+                "note": {
+                  "bsonType": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "title": {
+                  "bsonType": "string"
+                }
+              },
+              "required": [
+                "_id",
+                "title"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "validator applied on posts",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "posts"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator.$jsonSchema",
+              "op": "$eq",
+              "value": {
+                "additionalProperties": false,
+                "bsonType": "object",
+                "properties": {
+                  "_id": {
+                    "bsonType": "objectId"
+                  },
+                  "author": {
+                    "additionalProperties": false,
+                    "bsonType": "object",
+                    "properties": {
+                      "_id": {
+                        "bsonType": "objectId"
+                      },
+                      "email": {
+                        "bsonType": "string"
+                      }
+                    },
+                    "required": [
+                      "_id",
+                      "email"
+                    ]
+                  },
+                  "note": {
+                    "bsonType": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "title": {
+                    "bsonType": "string"
+                  }
+                },
+                "required": [
+                  "_id",
+                  "title"
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]

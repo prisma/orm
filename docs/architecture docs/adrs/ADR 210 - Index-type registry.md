@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Index-type registry"
+description: "The database target and the extensions of a contract register which types of index it can name, each with a validator for its options. An unknown type or a wrong option is refused when the contract is built, and not when it is loaded. An extension can only register an access method of the database, such as `bm25`, and brings no code that writes SQL. A changed index is dropped and created again."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 210 — Index-type registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 > **Decision (in one sentence):** Index types live in a per-contract registry assembled from the contract's target and extension packs; each entry names a `type` literal, a validator for its `options` (a Standard Schema, such as an `arktype` type) and the access method an index of the type is created with (by default the literal itself); the type and validator are what the authoring DSL narrows against, what the lowering validates against, and what the framework-owned Postgres renderer reads from when emitting `CREATE INDEX … USING <method> WITH (…)` (for a type whose access method is not its literal, such as Postgres's `fullText`, through the target's contract-to-schema conversion).
 

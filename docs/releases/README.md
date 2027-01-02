@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Release notes"
+description: "It decides that each release needs a committed file with its notes, in which order these list the changes, and what counts as a bug fix, a breaking change or a change to undocumented detail, which each pull request has to state. It explains how to write an entry, with examples and a template."
+x-belongs-to: "/design/policies/releases.md"
+---
+
 # Release notes
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Releases](../design/policies/releases.md). <!-- recall -->
 
 Every stable (`latest`) release ships a committed notes file at `docs/releases/v<version>.md`. Its contents **are** the GitHub Release body: the publish workflow runs `gh release create --notes-file docs/releases/v<version>.md`, so what you commit here is exactly what readers see on the [GitHub Releases](https://github.com/prisma/orm/releases) page. There is **no auto-generated fallback** — a stable release with no notes file fails to publish rather than shipping flat, uncurated notes.
 
@@ -24,11 +33,11 @@ These files are drafted automatically by the [`draft-release-notes`](../../skill
 
 The section order is: **Breaking changes → Security fixes → Features → Bug fixes → Changes to undocumented detail → Dropped support → Known problems → New contributors**.
 
-1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames and contract-format changes. Say what the reader must *do*, not just what changed. These are allowed only in a new major version, to something below GA, or as a security fix. So in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)", and the second entry of a security fix says it is a security fix and links its Security fixes entry.
+1. **Breaking changes**: changes or removals of behaviour the reference documentation describes, such as API removals or renames, contract-format changes and breaks in the structure of errors, but not improved errors or warnings (see 5). Say what the reader must *do*, not just what changed. These are allowed only in a new major version, to something below GA, or as a security fix. So in an 8.x release every entry names the package or API and its maturity level, for example "`@prisma/orm-mongo` (Early Access)", and the second entry of a security fix says it is a security fix and links its Security fixes entry.
 2. **Security fixes**: every security fix the release ships, always listed. A security fix may change behaviour the reference documentation describes, but it does not remove or rename a GA export or error code: those follow the [API compatibility checks](../Public%20API%20Compatibility.md) like any other change. Say who is affected. Link the advisory; if it is not yet published when the notes are written, say that the advisory will be linked here once it is published.
 3. **Features**: new features, such as a new API, command, option or capability.
 4. **Bug fixes**: behaviour that was a mistake and now works as the reference documentation describes or as was intended.
-5. **Changes to undocumented detail**: changes to detail the reference documentation does not describe, such as the SQL Prisma sends or the wording of an error message. Say what a reader who relied on the old detail sees now.
+5. **Changes to undocumented detail**: changes to detail the reference documentation does not describe, such as the SQL Prisma sends, and improved errors and warnings, even documented ones, unless the old one was a mistake. Say what a reader who relied on the old detail sees now.
 6. **Dropped support**: versions of Node.js, TypeScript, a database or a driver that Prisma no longer supports because their maker has ended support. Say what to upgrade to.
 7. **Known problems**: defects the release is known to ship with and does not fix. Say what the reader sees and what to do, and whether the problem is new in the release. Most releases have none.
 8. **New contributors**: first-time contributors, with the PR that welcomed them.
@@ -51,10 +60,10 @@ Every definition below turns on the **reference documentation**: the precise des
 | No change to behaviour | left out | Nothing a user can observe changes: refactoring, tests, docs, CI, internal code, a dependency update that changes nothing users see. Tick no other box with it |
 | New feature | Features | A new API, command, option or capability, with existing behaviour unchanged |
 | Bug fix | Bug fixes | The old behaviour was a mistake, against what the reference documentation describes or what was plainly intended |
-| Change to undocumented detail | Changes to undocumented detail | Detail the reference documentation does not describe changes: the SQL Prisma sends, the order of rows without `orderBy`, error message wording, human-readable output, timing |
+| Change to undocumented detail | Changes to undocumented detail | Detail the reference documentation does not describe changes: the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, timing. Or an error or warning improves in what it says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes that; if the old one was a mistake, it is a bug fix |
 | Security fix | Security fixes | It fixes a vulnerability, even when the fix changes behaviour the reference documentation describes |
 | Dropped support | Dropped support | It stops supporting a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it |
-| Breaking change | Breaking changes | It changes or removes behaviour the reference documentation describes, and is not a security fix or dropped support. Allowed only in a new major version, or to something below GA |
+| Breaking change | Breaking changes | It breaks the structure of errors, even while improving an error; or it changes or removes behaviour the reference documentation describes, and is not an improved error or warning, a security fix or dropped support. Allowed only in a new major version, or to something below GA |
 
 Also tick **Rejects input that an earlier release accepted** when config, schema, CLI arguments or query input that worked before now fails. It is ticked in addition to a kind, never instead of one.
 
@@ -62,7 +71,8 @@ How to choose:
 
 - Tick every kind that applies. A pull request that adds an option and fixes a bug ticks both.
 - Security fix and Dropped support are exceptions of their own. For the same change, tick them instead of Breaking change, never with it, even when the change alters behaviour the reference documentation describes. Breaking change is for a change to described behaviour that no exception covers. A pull request that holds a security fix and a separate breaking change ticks both; so does one that drops support and separately breaks something else.
-- Otherwise, the difference between a bug fix, a change to undocumented detail and a breaking change is what the reference documentation describes. If the old behaviour was a mistake, against the reference documentation or what was plainly intended, the change is a bug fix. If not, and the reference documentation described the old behaviour, changing it is a breaking change. If it did not describe it, the change is to undocumented detail.
+- Otherwise, the difference between a bug fix, a change to undocumented detail and a breaking change is what the reference documentation describes. If the old behaviour was a mistake, against the reference documentation or what was plainly intended, the change is a bug fix. If not, and the reference documentation described the old behaviour, changing it is a breaking change, unless it improves an error or warning, as the next point says. If it did not describe it, the change is to undocumented detail.
+- An improved error or warning is not a breaking change, even when the reference documentation describes the old one. If the old message, advice or handling was a mistake, tick Bug fix; otherwise tick Change to undocumented detail. The structure of errors stays, so these are breaking changes: removing or renaming an error code, a field of an error, a payload field that the [error reference](../reference/error-reference.md) lists for a code or a field of the JSON envelope that `--json` prints, changing the type of such a field, and changing a command's exit code. Adding a code or a field is not: tick New feature. Refusing input that an earlier release accepted is not an improved error or warning: see [Rejected input](#rejected-input).
 - A reviewer who sees "Breaking change" ticked checks that the pull request changes only something below GA, or stops it until the next major version.
 
 ### Rejected input

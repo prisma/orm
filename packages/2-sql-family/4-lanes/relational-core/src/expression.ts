@@ -22,6 +22,7 @@ import type { CodecIdsWithTrait } from './codec-ids-with-trait';
 import type { Subquery } from './functions';
 import { planFromAst, type SqlQueryPlan } from './plan';
 import type { RowReturningStatementMarker } from './row-returning-statement-marker';
+import { rawSqlTexts } from './template-text';
 
 export type ScopeField = {
   codecId: string;
@@ -472,9 +473,10 @@ function templateParts(
   strings: TemplateStringsArray,
   values: readonly RawSqlInterpolation[],
 ): RawPart[] {
-  const parts: RawPart[] = [strings[0] ?? ''];
+  const [first = '', ...rest] = rawSqlTexts(strings);
+  const parts: RawPart[] = [first];
   values.forEach((value, i) => {
-    parts.push(...templatePart(adapter, value), strings[i + 1] ?? '');
+    parts.push(...templatePart(adapter, value), rest[i] ?? '');
   });
   return parts;
 }
@@ -505,6 +507,8 @@ function resolveRowSpec(spec: RawRowSpec): Record<string, RawQueryColumn> {
  * Create a tagged-template builder for raw SQL. The returned tag accepts SQL string fragments interleaved with typed {@link Expression}, {@link ParamRef}, row-returning {@link RawRowQuery}, builder query ({@link Subquery}), row-returning builder mutation ({@link RowReturningStatement}), or bare {@link RawSqlLiteral} interpolations. Call `.returns(spec)` on the result to obtain a typed {@link Expression} whose AST is a {@link RawExpr}.
  *
  * Supplied with a {@link RawPlanContext}, the tag also terminates in statement position: `.returnsRow(spec)` and `.affectedCount()` mint a {@link SqlQueryPlan} whose AST is a {@link RawQueryAst}. The context is stated once, here, so authoring sites carry nothing but the template and its terminator.
+ *
+ * An escape JavaScript knows, such as `\n`, sends its character, and any other backslash is sent as written. `\b` and `\x41` throw `RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED`.
  *
  * Bare {@link RawSqlLiteral} interpolations are wrapped as `ParamRef` nodes with the codec resolved via `adapter.inferCodec(value)`. Use {@link param} when the codec cannot be inferred from the value alone (e.g. `Date`).
  */

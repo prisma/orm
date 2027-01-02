@@ -5,7 +5,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type DataTypeValue,
   decimalTextBigintLiteral,
@@ -24,6 +23,7 @@ import {
   type SqlCodecCallContext,
   SqlRawCodec,
   SqlVarcharCodec,
+  SyncCodecImpl,
   sqlCharDescriptor,
   sqlRawDescriptor,
   sqlVarcharDescriptor,
@@ -130,16 +130,16 @@ export const mysqlSqlRawDescriptor = mysqlCodec(sqlRawDescriptor, {
   factory: (descriptor, dataType, params) => () => new SqlRawCodec(descriptor, dataType, params),
 });
 
-export class MysqlTextCodec extends CodecImpl<
+export class MysqlTextCodec extends SyncCodecImpl<
   typeof MYSQL_TEXT_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -169,19 +169,20 @@ export class MysqlTextDescriptor extends MysqlCodecDescriptor<void> {
 export const mysqlTextDescriptor = new MysqlTextDescriptor();
 
 /** A MySQL `int` as a JavaScript number. A row carries it as decimal text, and an include's JSON as a number. */
-export class MysqlIntCodec extends CodecImpl<
+export class MysqlIntCodec extends SyncCodecImpl<
   typeof MYSQL_INT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     if (!Number.isSafeInteger(value)) {
       return encodeFailed(MYSQL_INT_CODEC_ID, 'an integer', value);
     }
     return value;
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     if (typeof wire === 'number') return wire;
     if (!DECIMAL_INTEGER.test(wire)) {
       return decodeFailed(MYSQL_INT_CODEC_ID, 'the decimal text of an integer', wire);
@@ -215,14 +216,15 @@ export class MysqlIntDescriptor extends MysqlCodecDescriptor<void> {
 export const mysqlIntDescriptor = new MysqlIntDescriptor();
 
 /** A MySQL `bigint` as a JavaScript bigint. A row, an include's JSON and a parameter carry it as decimal text, as the Postgres `int8` codec does; MySQL reads a text parameter beside a `bigint` column exactly. */
-export class MysqlBigintCodec extends CodecImpl<
+export class MysqlBigintCodec extends SyncCodecImpl<
   typeof MYSQL_BIGINT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | bigint,
-  bigint
+  bigint,
+  bigint,
+  string | bigint
 > {
   /** The bigint itself: the driver writes it as bare digits, which MySQL reads as an exact integer even beside an expression, where it compares quoted text as a double. */
-  async toWire(value: bigint, _ctx: CodecCallContext): Promise<bigint> {
+  toWireSync(value: bigint, _ctx: CodecCallContext): bigint {
     if (typeof value !== 'bigint' || value < BIGINT_MIN || value > BIGINT_MAX) {
       return encodeFailed(
         MYSQL_BIGINT_CODEC_ID,
@@ -232,7 +234,7 @@ export class MysqlBigintCodec extends CodecImpl<
     }
     return value;
   }
-  async fromWire(wire: string | bigint, _ctx: CodecCallContext): Promise<bigint> {
+  fromWireSync(wire: string | bigint, _ctx: CodecCallContext): bigint {
     if (typeof wire === 'bigint') return wire;
     if (!DECIMAL_INTEGER.test(wire)) {
       return decodeFailed(MYSQL_BIGINT_CODEC_ID, 'the decimal text of an integer', wire);
@@ -295,16 +297,17 @@ function unreadableSafeInteger(wire: string | number, ctx: SqlCodecCallContext):
 }
 
 /** A MySQL `bigint`, or an integral `DECIMAL` such as a `SUM` of integers, as a JavaScript number. Both directions refuse a value outside ±(2^53 − 1) rather than round it, naming the column where the read knows it. A row and an include's JSON carry it as decimal text, so the range is checked before any digit is lost. */
-export class MysqlBigintNumberCodec extends CodecImpl<
+export class MysqlBigintNumberCodec extends SyncCodecImpl<
   typeof MYSQL_BIGINT_NUMBER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, ctx: SqlCodecCallContext): Promise<number> {
+  toWireSync(value: number, ctx: SqlCodecCallContext): number {
     return safeIntegerToWrite(value, ctx);
   }
-  async fromWire(wire: string | number, ctx: SqlCodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, ctx: SqlCodecCallContext): number {
     if (typeof wire === 'number') {
       return Number.isSafeInteger(wire) ? wire : unreadableSafeInteger(wire, ctx);
     }
@@ -355,16 +358,17 @@ function finiteDoubleToWrite(value: number, ctx: SqlCodecCallContext): number {
 }
 
 /** A MySQL `double` as a JavaScript number. A row carries it as the text MySQL prints, `1.5` or `9.007199254740992e15`, and an include's JSON as a number. MySQL and MariaDB hold no NaN or infinity, so the codec refuses to write one. */
-export class MysqlDoubleCodec extends CodecImpl<
+export class MysqlDoubleCodec extends SyncCodecImpl<
   typeof MYSQL_DOUBLE_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, ctx: SqlCodecCallContext): Promise<number> {
+  toWireSync(value: number, ctx: SqlCodecCallContext): number {
     return finiteDoubleToWrite(value, ctx);
   }
-  async fromWire(wire: string | number, ctx: SqlCodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, ctx: SqlCodecCallContext): number {
     const value =
       typeof wire === 'number' ? wire : DOUBLE_TEXT.test(wire) ? Number(wire) : Number.NaN;
     if (Number.isFinite(value)) return value;
@@ -416,16 +420,16 @@ export function encodeMysqlDatetime(value: Date): string {
 }
 
 /** A MySQL `datetime` as a JavaScript `Date`, read and written in UTC. */
-export class MysqlDatetimeCodec extends CodecImpl<
+export class MysqlDatetimeCodec extends SyncCodecImpl<
   typeof MYSQL_DATETIME_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Date
 > {
-  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Date, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(encodeMysqlDatetime(value), this.dataTypeParams);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Date> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Date {
     return decodeMysqlDatetime(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Date {
@@ -462,16 +466,16 @@ export class MysqlDatetimeDescriptor extends MysqlCodecDescriptor<DatetimeParams
 export const mysqlDatetimeDescriptor = new MysqlDatetimeDescriptor();
 
 /** A native MySQL enum column, whose value is the member's text. */
-export class MysqlEnumCodec extends CodecImpl<
+export class MysqlEnumCodec extends SyncCodecImpl<
   typeof MYSQL_ENUM_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {

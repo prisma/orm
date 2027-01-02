@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration runner decoupled from driver via visitor SPIs"
+description: "The runner for MongoDB migrations never imports the `mongodb` driver. It gets everything that reaches the database through interfaces of the MongoDB family, which the adapter implements. The runner stands in the target package, which may import neither adapter nor driver. Changes to documents use the same adapter and driver as queries at runtime, and there is no separate executor for them."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 198 — Migration runner decoupled from driver via visitor SPIs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

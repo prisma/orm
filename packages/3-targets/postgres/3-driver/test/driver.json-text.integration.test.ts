@@ -18,7 +18,7 @@ const values = [
 ];
 
 describe.each(['pgClient', 'pgPool'] as const)('%s JSON transport', (binding) => {
-  describe.each(['buffered', 'cursor', 'named cursor'] as const)('%s', (mode) => {
+  describe.each(['whole result', 'buffered', 'cursor', 'named cursor'] as const)('%s', (mode) => {
     let close: (() => Promise<void>) | undefined;
 
     afterEach(async () => {

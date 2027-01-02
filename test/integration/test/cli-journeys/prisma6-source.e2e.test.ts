@@ -11,7 +11,7 @@
  * name. An index the contract does not declare is a warning in lenient mode
  * and an issue in strict mode.
  *
- * A second schema has an id of each type, optional generated fields and
+ * A second schema has ids of several types, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
  * through the Prisma 8 client. A third has a field for each function the Prisma 6 client generates a value with, and is used in the same way.
  */

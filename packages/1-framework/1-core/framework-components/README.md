@@ -12,7 +12,7 @@ Framework component types, authoring logic, control stack assembly, and emission
 - **Control stack** (`./control`): Assembly functions that combine component descriptors into a unified `ControlStack` with derived state (codec imports, renderers, authoring contributions)
 - **Emission SPI** (`./emission`): Types for the emission pipeline — `TargetFamilyHook`, `GenerateContractTypesOptions`, `TypeRenderEntry`, `TypeRenderer`, `ParameterizedCodecDescriptor`, and related types
 - **Execution types** (`./execution`): Execution-plane stack and instance interfaces
-- **Runtime SPI** (`./runtime`): Abstract `RuntimeCore<TPlan, TExec, TMiddleware>` base class, `RuntimeMiddleware` interface, and the canonical `runQueryWithMiddleware` and `runExecuteWithMiddleware` orchestrator helpers. Family runtimes (`@internal/sql-runtime`, `@internal/mongo-runtime`) extend `RuntimeCore` directly per [ADR 204](../../../../docs/architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md).
+- **Runtime SPI** (`./runtime`): Abstract `RuntimeCore<TPlan, TExec, TMiddleware>` base class, `RuntimeMiddleware` interface, and what runs one statement with its middleware: the class `StatementRows` for a `query()`, and the function `executeStatement` for an `execute()`. Family runtimes (`@internal/sql-runtime`, `@internal/mongo-runtime`) extend `RuntimeCore` directly per [ADR 204](../../../../docs/architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md).
 
 ## Subpath exports
 
@@ -22,17 +22,17 @@ import { AuthoringContributions, instantiateAuthoringTypeConstructor } from '@in
 import type { Codec } from '@internal/framework-components/codec';
 import { createControlStack, ControlStack } from '@internal/framework-components/control';
 import type { EmissionSpi } from '@internal/framework-components/emission';
-import { RuntimeCore, runQueryWithMiddleware, runExecuteWithMiddleware, type RuntimeMiddleware } from '@internal/framework-components/runtime';
+import { executeStatement, RuntimeCore, type RuntimeMiddleware, StatementRows } from '@internal/framework-components/runtime';
 ```
 
 ## `Codec` interface
 
 The base `Codec` interface lands on the seam between **query-time** methods (per-row, IO-relevant) and **build-time** methods (per-contract-load):
 
-- Query-time: `toWire(value): Promise<TWire>` and `fromWire(wire): Promise<TInput>` are required and **Promise-returning at the public boundary**. Codec authors extend `CodecImpl` (per [ADR 208 — Higher-order codecs for parameterized types](../../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md)); a logically synchronous body still has to return a `Promise`-compatible value (mark the method `async`, or return `Promise.resolve(...)` explicitly). The runtime always awaits the result.
+- Query-time: `toWire(value): Promise<TWire>` and `fromWire(wire): Promise<TInput>` are required and **Promise-returning at the public boundary**. Codec authors extend `CodecImpl` (per [ADR 208 — Higher-order codecs for parameterized types](../../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md)); a logically synchronous body still has to return a `Promise`-compatible value (mark the method `async`, or return `Promise.resolve(...)` explicitly). A runtime awaits the result. A SQL codec that never waits extends `SyncCodecImpl` from the SQL family instead, which derives both methods ([ADR 362](../../../../docs/architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
 - Build-time: `toDataTypeValue`, `fromDataTypeValue`, and the optional `renderOutputType` are **synchronous** so `family.deserializeContract` and client construction stay synchronous. `toDataTypeValue` and `fromDataTypeValue` convert between the application value and a `DataTypeValue` of the codec's data type, which reads and constructs every stored value ([ADR 254](../../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#codecs)).
 
-There is no `runtime` / `kind` / equivalent async marker on the interface and no `TRuntime` generic. The runtime always awaits the query-time methods. See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) for the full design.
+There is no `runtime` / `kind` / equivalent async marker on the interface and no `TRuntime` generic. Any caller may await the query-time methods. See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) for the full design.
 
 ### Codec call context (`ctx`)
 

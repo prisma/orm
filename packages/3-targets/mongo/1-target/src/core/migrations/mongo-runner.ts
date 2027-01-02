@@ -60,6 +60,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -86,6 +87,7 @@ import {
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -95,12 +97,19 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
-import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  EXTENSION_MIGRATION_TEXT,
+  type MongoMigrationRunnerErrorCode,
+  mongoTargetError,
+} from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -253,12 +262,16 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with `advice` at the end of its why. */
-function withStructuredAdvice(error: StructuredError, advice: string): StructuredError {
-  const advised = structuredError(error.code, error.message, {
-    why: withSentence(error.why, advice),
-    ...ifDefined('fix', error.fix),
-    ...ifDefined('nextActions', error.nextActions),
+/** The same thrown error, with another message, why or advice. */
+function rewritten(
+  error: StructuredError,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
+): StructuredError {
+  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
+  const advised = structuredError(error.code, message, {
+    ...ifDefined('why', why),
+    ...ifDefined('fix', fix),
+    ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
     ...ifDefined('meta', error.meta),
@@ -267,6 +280,24 @@ function withStructuredAdvice(error: StructuredError, advice: string): Structure
   });
   if (error.stack !== undefined) advised.stack = error.stack;
   return advised;
+}
+
+function isUnsupportedCheck(error: unknown): error is StructuredError {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED';
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated, with advice for an extension's migration if it is one; any other error as it is. */
+function namingOperation(
+  error: unknown,
+  { id }: AnyMongoMigrationOperation,
+  ofExtension: boolean,
+): unknown {
+  return isUnsupportedCheck(error)
+    ? rewritten(error, {
+        message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
+        ...(ofExtension ? ASK_EXTENSION_AUTHOR : {}),
+      })
+    : error;
 }
 
 /**
@@ -472,7 +503,7 @@ function precheckFind(op: MongoDmlOperation, collection: string): string {
     source instanceof RawAggregateCommand
       ? Reflect.get(source.pipeline[0] ?? {}, '$match')
       : undefined;
-  return `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match ?? {})})`;
+  return `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match ?? {})})`;
 }
 
 /**
@@ -674,9 +705,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -933,7 +961,7 @@ function problemsAgainst(
       allowed.some((member) => canonicalize(member) === canonicalize(value))
       ? []
       : [
-          `holds ${mongoshValue(value)} in ${named(field)}, a value the new validator does not allow there`,
+          `holds ${mongoshText(value)} in ${named(field)}, a value the new validator does not allow there`,
         ];
   });
   const undeclared = shape.closed
@@ -1186,39 +1214,6 @@ function byHandAdvice(collection: string, source: OperationSource): string {
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
   return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
-}
-
-function bsonTypeOf(value: object): unknown {
-  return Reflect.get(value, '_bsontype');
-}
-
-function uuidText(bytes: Uint8Array): string {
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join('-');
-}
-
-/** A value as `mongosh` writes it: `ObjectId("…")`, `ISODate("…")`, `UUID("…")`, anything else as JSON. */
-function mongoshValue(value: unknown): string {
-  if (value instanceof Date) return `ISODate(${JSON.stringify(value.toISOString())})`;
-  if (typeof value === 'object' && value !== null) {
-    if (bsonTypeOf(value) === 'ObjectId') return `ObjectId(${JSON.stringify(String(value))})`;
-    const bytes: unknown = Reflect.get(value, 'buffer');
-    if (
-      bsonTypeOf(value) === 'Binary' &&
-      Reflect.get(value, 'sub_type') === 4 &&
-      bytes instanceof Uint8Array &&
-      bytes.length === 16
-    ) {
-      return `UUID(${JSON.stringify(uuidText(bytes))})`;
-    }
-  }
-  return JSON.stringify(value) ?? String(value);
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1743,17 +1738,41 @@ function namesId(path: unknown): boolean {
   return typeof path === 'string' && (path === '_id' || path.startsWith('_id.'));
 }
 
+/** The fields that a `$unwind`, `$lookup` or `$geoNear` stage with `body` writes. */
+function fieldsWrittenBy(body: unknown): readonly unknown[] {
+  const written =
+    typeof body === 'object' && body !== null
+      ? ['path', 'includeArrayIndex', 'as', 'distanceField', 'includeLocs'].map((option): unknown =>
+          Reflect.get(body, option),
+        )
+      : [body];
+  return written.map((field) => (typeof field === 'string' ? field.replace(/^\$/, '') : field));
+}
+
 /** Whether a pipeline stage gives each document it passes on the `_id` it read. */
 function keepsId(stage: Readonly<Record<string, unknown>>): boolean {
   const [name, ...others] = Object.keys(stage);
   if (name === undefined || others.length > 0) return false;
   if (ID_KEEPING_STAGES.includes(name)) return true;
   const body = stage[name];
-  if (name === '$set' || name === '$addFields') {
-    return typeof body === 'object' && body !== null && !Object.keys(body).some(namesId);
+  if (name === '$set' || name === '$addFields' || name === '$project') {
+    if (typeof body !== 'object' || body === null) return false;
+    const included: unknown = name === '$project' ? Reflect.get(body, '_id') : undefined;
+    return (
+      included === 1 || included === true || !Object.keys(body).some((field) => namesId(field))
+    );
+  }
+  if (name === '$unwind' || name === '$lookup' || name === '$geoNear') {
+    return !fieldsWrittenBy(body).some((field) => namesId(field));
   }
   if (name === '$unset') return !(Array.isArray(body) ? body : [body]).some(namesId);
   return false;
+}
+
+function hasUpdatePipeline(merge: unknown): boolean {
+  return (
+    typeof merge === 'object' && merge !== null && Array.isArray(Reflect.get(merge, 'whenMatched'))
+  );
 }
 
 /** Whether a `$merge` stage writes each document under the `_id` of the source document: it matches on `_id` alone, and no `whenMatched` pipeline updates a matched document. */
@@ -1762,10 +1781,27 @@ function mergesById(merge: unknown): boolean {
   const on: unknown = Reflect.get(merge, 'on');
   const fields = Array.isArray(on) ? on : [on];
   const byId = on === undefined || (fields.length === 1 && fields[0] === '_id');
-  return byId && !Array.isArray(Reflect.get(merge, 'whenMatched'));
+  return byId && !hasUpdatePipeline(merge);
 }
 
-/** The document the validator rejected, as MongoDB's error names it, and where it is in the copy's source when the stages before the copy keep each document's `_id`. */
+const ID_GIVING_STAGES: readonly string[] = ['$group', '$bucket', '$bucketAuto', '$sortByCount'];
+
+/** Where the `_id` of the documents that leave `stages` comes from: the source document, a stage that gives one, or unknown, since a document without one gets an `_id` that MongoDB makes up when it writes it. */
+function idOriginAfter(
+  stages: ReadonlyArray<Readonly<Record<string, unknown>>>,
+): 'source' | 'stage' | 'unknown' {
+  return stages.reduce<'source' | 'stage' | 'unknown'>((origin, stage) => {
+    if (keepsId(stage)) return origin;
+    return ID_GIVING_STAGES.some((name) => Object.hasOwn(stage, name)) ? 'stage' : 'unknown';
+  }, 'source');
+}
+
+/**
+ * The document the validator rejected, as MongoDB's error names it, and where it is in the copy's
+ * source when it has the `_id` of a source document. Left out when that `_id` may belong to no
+ * document the user can find: when its origin is unknown, and for a `$merge` that matches on another
+ * field, where 8.0 names the document in the target and 9.0 the one the copy sent.
+ */
 function rejectedDocumentOf(
   error: object,
   command: RawAggregateCommand,
@@ -1774,10 +1810,17 @@ function rejectedDocumentOf(
   const info: unknown = Reflect.get(error, 'errInfo');
   const id: unknown =
     typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
-  if (id === undefined) return { text: '', findable: false };
-  const value = mongoshValue(id);
-  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'));
-  if (merge !== undefined && !mergesById(merge['$merge'])) {
+  const unnamed = { text: '', findable: false };
+  if (id === undefined) return unnamed;
+  const value = mongoshText(id);
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  const copying = command.pipeline.filter((stage) =>
+    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
+  );
+  const origin = idOriginAfter(copying);
+  if (origin === 'unknown') return unnamed;
+  if (merge !== undefined && !mergesById(merge)) {
+    if (!hasUpdatePipeline(merge)) return unnamed;
     const name =
       target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
     return {
@@ -1785,15 +1828,101 @@ function rejectedDocumentOf(
       findable: false,
     };
   }
-  const copying = command.pipeline.filter((stage) =>
-    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
-  );
-  return copying.every(keepsId)
+  return origin === 'source'
     ? {
         text: ` The rejected document has _id ${value}: find it with db.getCollection(${JSON.stringify(command.collection)}).find({ _id: ${value} }) in mongosh.`,
         findable: true,
       }
     : { text: ` The copy wrote the rejected document with _id ${value}.`, findable: false };
+}
+
+/** Whether a `$merge` may write another document than the copy sends: one merged into the document it matches, or, matched on another field than `_id`, one with that document's `_id`. */
+function mayChangeDocument(merge: unknown): boolean {
+  const whenMatched: unknown =
+    typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'whenMatched') : undefined;
+  if (whenMatched === 'replace') return !mergesById(merge);
+  return whenMatched === undefined || whenMatched === 'merge' || Array.isArray(whenMatched);
+}
+
+/** The rules of a `$jsonSchema` validator that MongoDB's error says a document breaks, naming its fields and no value. */
+function brokenRulesOf(error: object): readonly string[] {
+  const rules: unknown = valueAt(error, ['errInfo', 'details', 'schemaRulesNotSatisfied']);
+  if (!Array.isArray(rules)) return [];
+  const naming = (names: unknown, say: (fields: string) => string): readonly string[] => {
+    const fields = (Array.isArray(names) ? names : [names]).filter(
+      (name) => typeof name === 'string',
+    );
+    return fields.length === 0 ? [] : [say(fields.map((name) => JSON.stringify(name)).join(', '))];
+  };
+  const wrongValue = (fields: string) => `the validator does not accept its value of ${fields}`;
+  return rules.flatMap((rule: unknown) => {
+    const name = valueAt(rule, ['operatorName']);
+    if (typeof name !== 'string') return [];
+    switch (name) {
+      case 'required':
+        return naming(valueAt(rule, ['missingProperties']), (fields) => `it lacks ${fields}`);
+      case 'additionalProperties':
+        return [
+          ...naming(
+            valueAt(rule, ['additionalProperties']),
+            (fields) => `it has ${fields}, which the validator does not allow`,
+          ),
+          ...naming(valueAt(rule, ['failingProperty']), wrongValue),
+        ];
+      case 'properties': {
+        const fields = valueAt(rule, ['propertiesNotSatisfied']);
+        return naming(
+          Array.isArray(fields)
+            ? fields.map((field: unknown) => valueAt(field, ['propertyName']))
+            : [],
+          wrongValue,
+        );
+      }
+      default:
+        return [`it does not meet the validator's ${name}`];
+    }
+  });
+}
+
+function valueAt(value: unknown, path: readonly string[]): unknown {
+  return path.reduce<unknown>(
+    (at, key) => (typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined),
+    value,
+  );
+}
+
+/**
+ * What to say of a rejected document that no `_id` identifies: how to list the documents that do
+ * not fit, where the copy writes each document as its pipeline sends it, and otherwise the rules
+ * that MongoDB says the document breaks. A `$merge` into an existing document gets no query, because
+ * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
+ * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
+ * would reject it otherwise. A validator of query operators gets no query either: MongoDB compares
+ * its strings by the target's collation, and the query would by the source's.
+ */
+function unidentifiedDocumentText(
+  error: object,
+  command: RawAggregateCommand,
+  target: CopyTarget,
+  source: OperationSource,
+): string {
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  if (merge !== undefined && mayChangeDocument(merge)) {
+    const rules = brokenRulesOf(error);
+    return rules.length === 0
+      ? ''
+      : ` MongoDB rejected a document that the copy writes: ${rules.join('; ')}.`;
+  }
+  const validatorKind = valueAt(error, ['errInfo', 'details', 'operatorName']);
+  if (validatorKind !== undefined && validatorKind !== '$jsonSchema') return '';
+  const database =
+    target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
+  const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
+  const collation =
+    command.collation === undefined
+      ? ''
+      : ` with the copy's collation ${JSON.stringify(command.collation)} and`;
+  return ` To find the documents that do not fit, in mongosh run the copy's pipeline${place} on collection ${command.collection}${collation} without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
 }
 
 /** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
@@ -1803,6 +1932,8 @@ function copyRejectedWhy(
     readonly mongoError: string;
     readonly reason: string;
     readonly document: { readonly text: string; readonly findable: boolean };
+    /** See {@link unidentifiedDocumentText}. */
+    readonly unidentified: string;
   },
   later: LaterValidator,
   source: OperationSource,
@@ -1821,6 +1952,10 @@ function copyRejectedWhy(
   const orPipeline = !failure.document.findable
     ? pipeline
     : `fix that document in its source and run the command again, or ${pipeline}`;
+  const fitsByBypass =
+    source === 'appMigration' && (later.kind === 'replaced' || later.kind === 'removed');
+  const document =
+    failure.document.text === '' && !fitsByBypass ? failure.unidentified : failure.document.text;
   const advice = (() => {
     if (source !== 'appMigration') {
       const fix = failure.document.findable
@@ -1846,7 +1981,7 @@ function copyRejectedWhy(
         return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.`;
     }
   })();
-  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${failure.document.text} ${written} ${advice}`;
+  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${document} ${written} ${advice}`;
 }
 
 /**
@@ -1903,6 +2038,10 @@ function rewriteFailure(
                 plan.command instanceof RawAggregateCommand
                   ? rejectedDocumentOf(error, plan.command, target)
                   : { text: '', findable: false },
+              unidentified:
+                plan.command instanceof RawAggregateCommand
+                  ? unidentifiedDocumentText(error, plan.command, target, position.source)
+                  : '',
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),
             position.source,
@@ -2059,6 +2198,39 @@ function isCollation(value: unknown): value is MongoCollation {
   );
 }
 
+/** Plans produced by the contract-space-aware planner carry `spaceId`; a plan without one is the application's. */
+function spaceOfPlan(plan: MigrationPlan): string {
+  return plan.spaceId ?? APP_SPACE_ID;
+}
+
+/** Reads every operation of a space's plan, and throws a refusal that names the operation and its migration. */
+export function readPlanOperations({
+  plan,
+  migrationEdges,
+}: Pick<
+  MigrationRunnerPerSpaceOptions,
+  'plan' | 'migrationEdges'
+>): readonly AnyMongoMigrationOperation[] {
+  return deserializeMongoOps(
+    blindCast<
+      readonly unknown[],
+      'framework migration plans serialize operations as a readonly JSON entry array'
+    >(plan.operations),
+    { space: spaceOfPlan(plan), migrations: migrationEdges },
+  );
+}
+
+/** The default collation `listCollections` reports for the collection `name`. */
+function collectionCollationIn(
+  collections: readonly Record<string, unknown>[],
+  name: string,
+): MongoCollation | undefined {
+  const options = collections.find((info) => info['name'] === name)?.['options'];
+  const collation: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
+  return isCollation(collation) ? collation : undefined;
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
@@ -2086,12 +2258,14 @@ export class MongoMigrationRunner {
         },
         progress,
       );
-    } catch (error) {
-      if (isInvariantError(error)) throw error;
+    } catch (thrown) {
+      if (isInvariantError(thrown)) throw thrown;
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
-      if (stopped === undefined) throw error;
+      if (stopped === undefined) throw thrown;
+      const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
+      const error = namingOperation(thrown, stopped, ofExtension);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
@@ -2103,7 +2277,7 @@ export class MongoMigrationRunner {
         if (copy === undefined) throw error;
         result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
       } else if (isStructuredError(error)) {
-        throw withStructuredAdvice(error, text);
+        throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
@@ -2133,17 +2307,8 @@ export class MongoMigrationRunner {
     progress: ApplyProgress,
   ): Promise<Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>> {
     const { inspectionExecutor, adapter, driver, executeDdl, prismaCollectionOps } = this.deps;
-    // Plans produced by the contract-space-aware planner stamp `spaceId`
-    // onto the plan; plans without one fall through to the application's
-    // well-known space.
-    const space = options.plan.spaceId ?? APP_SPACE_ID;
-    const operations = deserializeMongoOps(
-      blindCast<
-        readonly unknown[],
-        'framework migration plans serialize operations as a readonly JSON entry array'
-      >(options.plan.operations),
-      { space, migrations: options.migrationEdges },
-    );
+    const space = spaceOfPlan(options.plan);
+    const operations = readPlanOperations(options);
     progress.operations = operations;
 
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
@@ -2691,7 +2856,7 @@ export class MongoMigrationRunner {
       path === undefined
         ? `in field ${field}`
         : `at path ${JSON.stringify(path)} in field ${field}`;
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match)})`;
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match)})`;
     const coordinate =
       enumValue === undefined
         ? undefined
@@ -2714,7 +2879,7 @@ export class MongoMigrationRunner {
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'holds' : 'hold'} value ${JSON.stringify(value)} ${place}, which is required`,
       {
         why: [
-          `${one ? 'It has' : 'One of them has'} _id ${mongoshValue(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
+          `${one ? 'It has' : 'One of them has'} _id ${mongoshText(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
           `To keep them, add a new member to the enum and rename ${named} to it instead of removing it, or change those documents to another value first.`,
           rerunText('Once the documents are fixed, run the command again', ranBefore(position)),
         ].join(' '),
@@ -2778,8 +2943,8 @@ export class MongoMigrationRunner {
     });
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(failing)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(failing)})`;
     const inPlace = await this.collectionInPlace(collection);
     const validatorBefore = inPlace.validator;
     const touched = fieldsTouched(
@@ -2918,8 +3083,8 @@ export class MongoMigrationRunner {
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
     const one = documents === 1;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${JSON.stringify(match)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${mongoshText(match)})`;
     return runnerFailure(
       'MIGRATION.POSTCHECK_FAILED',
       `Operation ${op.id} failed: after its update, ${documents} ${one ? 'document' : 'documents'} in collection ${command.collection} still ${one ? 'matches' : 'match'} its check`,
@@ -3099,15 +3264,10 @@ export class MongoMigrationRunner {
     const collections = await this.deps.inspectionExecutor.listCollections(
       new ListCollectionsCommand(),
     );
-    const collationOf = (name: string) => {
-      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
-      const collation: unknown =
-        typeof options === 'object' && options !== null
-          ? Reflect.get(options, 'collation')
-          : undefined;
-      return isCollation(collation) ? collation : undefined;
-    };
-    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+    return collationsMatch(
+      collectionCollationIn(collections, copy.into),
+      collectionCollationIn(collections, copy.source),
+    );
   }
 
   /**
@@ -3215,14 +3375,58 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationCheck | undefined> {
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
-          )
+        ? await this.inspectionMatches(
+            check.filter,
+            check.source,
+            inspectionExecutor,
+            filterEvaluator,
+          ).catch((error: unknown) => {
+            throw isUnsupportedCheck(error) ? rewritten(error, COMPARE_LISTED) : error;
+          })
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
     }
     return undefined;
+  }
+
+  private async inspectionMatches(
+    filter: MongoFilterExpr,
+    source: AnyMongoInspectionCommand,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    const documents = await source.accept(inspectionExecutor);
+    if (source.kind !== 'listIndexes') {
+      return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
+    }
+    let collection: Promise<MongoCollation | undefined> | undefined;
+    for (const index of documents) {
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return true;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return true;
+    }
+    return false;
+  }
+
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
+    collection: string,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  ): Promise<MongoCollation | undefined> {
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(

@@ -4,8 +4,9 @@ import { type AnyExpression, ColumnRef, type OrderByItem } from '@internal/sql-r
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
+import { createCallbackTools } from '../src/callback-tools';
 import { Collection } from '../src/collection';
 import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
@@ -162,6 +163,24 @@ describe('a refused index through the ORM', () => {
         message: 'Table "users" has more than one index named "users_invited_by_id_idx".',
       }),
     );
+  });
+});
+
+describe('the second argument of a callback', () => {
+  it('reads indexes once, when they are first read, and keeps them in a copy that spreads it', () => {
+    const read = vi.fn(() => ({}));
+    const tools = createCallbackTools(getTestContext(), read);
+
+    const keys = Object.keys(tools);
+    const readsBefore = read.mock.calls.length;
+    const copy = { ...tools };
+
+    expect({
+      keys,
+      readsBefore,
+      same: copy.indexes === tools.indexes,
+      reads: read.mock.calls.length,
+    }).toEqual({ keys: ['fns', 'indexes'], readsBefore: 0, same: true, reads: 1 });
   });
 });
 

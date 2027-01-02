@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Query fragments are functions"
+description: "A part of a query that several places share is a function, run with `with`; the ORM client has no methods for conditions, such as `when`. `db.fragment` makes one for every model with given fields, `Post.fragment` for one model. A fragment that returns `undefined`, `null`, `false` or `''` changes nothing. An order field from a request is checked against a list. A write refuses a limit or offset."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 259 — Query fragments are functions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-05

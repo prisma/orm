@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "SQL transaction options"
+description: "Which isolation levels and timeouts `transaction(callback, options?)` accepts on each SQL database, how the defaults of the client and the options of a call combine, and what happens when the time runs out. It leaves out MariaDB, whose client is MySQL's (ADR 325)."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # SQL transaction options
+
+> **This page isn't binding.** It belongs to [Runtime and middleware](../design/subjects/runtime-and-middleware.md), where you find what has been decided. <!-- recall -->
 
 PostgreSQL (pooled and serverless), SQLite, MySQL and Supabase role-bound clients support `transaction(callback, options?)`. Factory `transactionOptions` supplies defaults for explicit callbacks only; ORM work inside the callback participates in that transaction. Consume lazy query results inside the callback.
 

@@ -1,5 +1,6 @@
 import { dataTransform, deleteDocuments, rawAggregate } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
+import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   GUEST_ONLY,
@@ -354,7 +355,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     );
   });
 
-  it("names the rejected document by the target document's _id when the copy merges on another field", async () => {
+  describe('a copy whose rejected document MongoDB names by an _id', () => {
     const from = contract(
       'from',
       {
@@ -365,27 +366,128 @@ describe('a plan that moves documents into a collection whose validator it then 
       'mongo/string@1',
       { members: closedSchema(['user']) },
     );
-    await db().collection('users').insertOne({ user: 'Linus', note: 'extra' });
-    await db().createCollection('members', {
-      validator: { $jsonSchema: closedSchema(['user']) },
-      validationLevel: 'strict',
-      validationAction: 'error',
+
+    async function rejectedCopy(
+      stages: ReadonlyArray<Record<string, unknown>>,
+      targetUser = 'Linus',
+    ) {
+      const source = await db().collection('users').insertOne({ user: 'Linus', note: 'extra' });
+      await db().createCollection('members', {
+        validator: { $jsonSchema: closedSchema(['user']) },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      });
+      await db().collection('members').createIndex({ user: 1 }, { unique: true });
+      const target = await db().collection('members').insertOne({ user: targetUser });
+      await initSignature(from);
+      const copy = dataTransform('copy User into members', {
+        run: () => rawAggregate('users', [USERS, ...stages]),
+      });
+      const result = await runOperations([copy], from, from, { policy });
+      if (result.ok) throw new Error('Expected the copy to be rejected');
+      return {
+        why: result.failure.why,
+        sourceId: `ObjectId("${String(source.insertedId)}")`,
+        targetId: `ObjectId("${String(target.insertedId)}")`,
+      };
+    }
+
+    it('gives the lookup in the source for an $out that keeps _id', async () => {
+      const { why, sourceId } = await rejectedCopy([{ $out: 'members' }]);
+      expect(why).toContain(
+        `The rejected document has _id ${sourceId}: find it with db.getCollection("users").find({ _id: ${sourceId} }) in mongosh.`,
+      );
     });
-    await db().collection('members').createIndex({ user: 1 }, { unique: true });
-    const target = await db().collection('members').insertOne({ user: 'Linus' });
-    await initSignature(from);
-    const copy = dataTransform('merge User into members', {
-      run: () =>
-        rawAggregate('users', [
+
+    it('names the target document that the pipeline of a $merge updated', async () => {
+      const { why, targetId } = await rejectedCopy([
+        { $merge: { into: 'members', on: 'user', whenMatched: [{ $set: { note: 'extra' } }] } },
+      ]);
+      expect(why).toContain(
+        `MongoDB names the rejected document by the _id ${targetId} of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users.`,
+      );
+    });
+
+    it('names the document that a $merge with a pipeline would have inserted', async () => {
+      const { why, sourceId } = await rejectedCopy(
+        [{ $merge: { into: 'members', on: 'user', whenMatched: [{ $set: { note: 'extra' } }] } }],
+        'Ada',
+      );
+      expect(why).toContain(
+        `MongoDB names the rejected document by the _id ${sourceId} of the document in collection members that the $merge matched or would insert,`,
+      );
+    });
+
+    it('finds only the documents that do not fit with the stages it prints', async () => {
+      const setId = { $set: { _id: '$legacyId' } };
+      const { why } = await rejectedCopy([setId, { $out: 'members' }]);
+      expect(why).toContain(
+        'without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [db.getCollectionInfos({ name: "members" })[0].options.validator] } }.',
+      );
+      await db()
+        .collection('users')
+        .insertMany([
+          { user: 'null _id', legacyId: null },
+          { user: 'missing _id' },
+          { user: 'given _id', legacyId: new ObjectId() },
+        ]);
+      const [members] = await db().listCollections({ name: 'members' }).toArray();
+      const found = await db()
+        .collection('users')
+        .aggregate([
           USERS,
-          { $project: { _id: 0 } },
-          { $merge: { into: 'members', on: 'user' } },
-        ]),
+          setId,
+          { $unset: 'legacyId' },
+          {
+            $set: {
+              _id: { $cond: [{ $eq: [{ $type: '$_id' }, 'missing'] }, new ObjectId(), '$_id'] },
+            },
+          },
+          { $match: { $nor: [Reflect.get(Object(members), 'options').validator] } },
+          { $sort: { user: 1 } },
+        ])
+        .toArray();
+      expect(found.map(({ user }) => user)).toEqual(['Linus', 'null _id']);
     });
-    const result = await runOperations([copy], from, from, { policy });
-    if (result.ok) throw new Error('Expected the copy to be rejected');
-    expect(result.failure.why).toContain(
-      `MongoDB names the rejected document by the _id ObjectId("${String(target.insertedId)}") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users.`,
-    );
+
+    it('names the rule that a document merged on another field breaks', async () => {
+      const { why } = await rejectedCopy([
+        { $project: { _id: 0 } },
+        { $merge: { into: 'members', on: 'user' } },
+      ]);
+      expect(why).toContain(
+        'MongoDB rejected a document that the copy writes: it has "note", which the validator does not allow.',
+      );
+    });
+
+    it.each([
+      ['$merge', { $merge: { into: 'members' } }],
+      ['$out', { $out: 'members' }],
+    ])('names the _id the stages before a %s give the document', async (_name, write) => {
+      const { why } = await rejectedCopy([
+        { $group: { _id: '$user', note: { $first: '$note' } } },
+        write,
+      ]);
+      expect(why).toContain('The copy wrote the rejected document with _id "Linus".');
+    });
+
+    it.each([
+      [
+        'merges on another field',
+        [{ $project: { _id: 0 } }, { $merge: { into: 'members', on: 'user' } }],
+      ],
+      ['drops _id before a $merge', [{ $project: { _id: 0 } }, { $merge: { into: 'members' } }]],
+      ['drops _id before an $out', [{ $project: { _id: 0 } }, { $out: 'members' }]],
+      [
+        'replaces the document with an embedded one that has no _id',
+        [{ $replaceRoot: { newRoot: { user: '$user', note: '$note' } } }, { $out: 'members' }],
+      ],
+    ])('leaves out the _id when the copy %s', async (_name, stages) => {
+      const { why } = await rejectedCopy(stages);
+      expect(why).not.toMatch(/ObjectId\("/);
+      expect(why).toMatch(
+        /Document failed validation\. (To find the documents that do not fit|MongoDB rejected a document that the copy writes: it )/,
+      );
+    });
   });
 });

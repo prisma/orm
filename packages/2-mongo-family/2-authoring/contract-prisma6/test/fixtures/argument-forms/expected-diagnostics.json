@@ -1,0 +1,86 @@
+[
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 8,
+    "message": "Field \"User.email\": attribute \"@map\" expects one string argument. Prisma 6 refuses this too. Write the name in quotes, as in @map(\"name\")."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 9,
+    "message": "Field \"User.name\": attribute \"@map\" expects one string argument. Prisma 6 refuses this too. Write the name in quotes, as in @map(\"name\")."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "Field \"User.first\": @unique sort must be Asc or Desc. Write one of them, as in sort: Desc."
+  },
+  {
+    "code": "PSL_DUPLICATE_STORED_NAME",
+    "file": "schema.prisma",
+    "line": 12,
+    "message": "Fields \"User.one\" and \"User.two\" are both stored as \"n\". Prisma 6 refuses this too. Give each field its own stored name with @map."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 15,
+    "message": "Model \"User\": @@index expects a list of field names. Write them in brackets, as in ([email, name])."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 16,
+    "message": "Model \"User\": @@index expects a string name. Write it in quotes, as in map: \"name\"."
+  },
+  {
+    "code": "PSL_INDEX_FIELD_NOT_FOUND",
+    "file": "schema.prisma",
+    "line": 17,
+    "message": "Index on model \"User\" references unknown field \"posts\". Prisma 6 refuses this too. Correct the name. For a relation field, list its key fields instead."
+  },
+  {
+    "code": "PSL_INDEX_FIELD_NOT_FOUND",
+    "file": "schema.prisma",
+    "line": 18,
+    "message": "Index on model \"User\" references unknown field \"missing\". Prisma 6 refuses this too. Correct the name. For a relation field, list its key fields instead."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 19,
+    "message": "Model \"User\": attribute \"@@map\" expects one string argument. Prisma 6 refuses this too. Write the name in quotes, as in @@map(\"name\")."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 25,
+    "message": "Relation field \"Post.author\": @relation name must be a string. Write it in quotes."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_UNSUPPORTED_TYPE",
+    "file": "schema.prisma",
+    "line": 30,
+    "message": "Field \"Address.owner\" has type \"User\", which is not a scalar type, an enum or a composite type. Prisma 6 refuses it in a composite type too. Correct the type, or remove the field."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 31,
+    "message": "Field \"Address.since\": @default(now()) is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: every \"Address\" value the Prisma 6 app writes must then include \"since\". Set the value in the application code that creates documents, then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 31,
+    "message": "Field \"Address.since\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Rename the field to \"from\", the name it is stored under, and remove @map. The Prisma 6 client then names the field \"from\" too, so change the Prisma 6 code that uses \"since\". Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
+    "file": "schema.prisma",
+    "line": 35,
+    "message": "Enum member \"Role.A\": attribute \"@map\" expects one string argument. Prisma 6 refuses this too. Write the name in quotes, as in @map(\"name\")."
+  }
+]

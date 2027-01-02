@@ -3,6 +3,8 @@ import {
   isSqlDataType,
   nameIsCatalogText,
   renderSqlTypeName,
+  type SqlDataType,
+  type SqlTypeParams,
 } from '@internal/sql-contract/data-type';
 import {
   DdlColumn,
@@ -22,8 +24,14 @@ import {
 } from './operations/shared';
 
 /**
- * The type DDL writes for a column node: the name of the type it is stored as, with the parameters as the contract writes them, in upper case, or as given for a data type whose name is its catalog text, since verify compares that text exactly (ADR 273).
+ * The type DDL writes, which SQLite then reports unchanged: the type's name with the parameters as the contract writes them, in upper case, or as given for a data type whose name is its catalog text, since verify compares that text exactly (ADR 273).
  */
+export function declaredTypeSql(type: SqlDataType, params: SqlTypeParams): string {
+  const written = renderSqlTypeName(type, params);
+  return nameIsCatalogText(type) ? written : written.toUpperCase();
+}
+
+/** {@link declaredTypeSql} of the type a column node is stored as. */
 function columnTypeSql(column: SqlColumnIR): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
@@ -31,8 +39,7 @@ function columnTypeSql(column: SqlColumnIR): string {
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }
-  const written = renderSqlTypeName(type, dataTypeParams(type, column.codecRef?.typeParams));
-  return nameIsCatalogText(type) ? written : written.toUpperCase();
+  return declaredTypeSql(type, dataTypeParams(type, column.codecRef?.typeParams));
 }
 
 /** The default DDL writes: the one the contract authored; `resolvedDefault` exists for the diff comparison. */

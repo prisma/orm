@@ -50,13 +50,16 @@ export class FindRelated extends StatementNode<Keyed> {
       return rowsResult([]);
     }
     const chunks = chunkKeys(this.#uniqueKeys(inputs.keys), this.limits);
-    const statementFor = (chunk: readonly StorageRow[]) => this.#statementFor(chunk);
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      for (const chunk of chunks) {
-        yield* await run.query(statementFor(chunk)).toArray();
-      }
-    };
-    return new AsyncIterableResult(generator());
+    return new AsyncIterableResult(this.#rowsOf(chunks, run));
+  }
+
+  async *#rowsOf(
+    chunks: readonly (readonly StorageRow[])[],
+    run: Run,
+  ): AsyncGenerator<StorageRow, void, unknown> {
+    for (const chunk of chunks) {
+      yield* await run.query(this.#statementFor(chunk)).toArray();
+    }
   }
 
   #uniqueKeys(keys: readonly StorageRow[]): readonly StorageRow[] {

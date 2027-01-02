@@ -43,6 +43,7 @@ export function buildCodecDescriptorRegistry(
       if (!storage) return undefined;
       return codecRefForStorageColumn(storage, namespaceId, table, column);
     },
+    // biome-ignore lint/plugin/no-per-call-hidden-class: made once per registry
     *values(): IterableIterator<AnyDescriptor> {
       yield* byId.values();
     },

@@ -3,7 +3,7 @@ import type { MongoDriver } from '@internal/mongo-lowering';
 import type { AnyMongoDdlWireCommand, AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { structuredError } from '@internal/utils/structured-error';
 import type { MongoClient } from 'mongodb';
-import { MongoDriverImpl } from '../../mongo-driver';
+import { MongoDriverImpl, openDatabase } from '../../mongo-driver';
 
 /** What a Mongo runtime driver connects to. The driver closes a client it creates from `url`, and leaves a caller's `mongoClient` open. */
 export type MongoBinding =
@@ -29,7 +29,7 @@ const ALREADY_CONNECTED_MESSAGE =
 
 async function connectedDriver(binding: MongoBinding): Promise<MongoDriverImpl> {
   if (binding.kind === 'mongoClient') {
-    return MongoDriverImpl.fromDb(binding.client.db(binding.dbName));
+    return MongoDriverImpl.fromDb(openDatabase(binding.client, binding.dbName));
   }
   return MongoDriverImpl.fromConnection(binding.url, binding.dbName);
 }

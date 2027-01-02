@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Ownership replaces relation strategy"
+description: "A model whose data lies inside another model's storage, such as an embedded document in MongoDB, names that model as its `owner`. It has one owner at most, no storage of its own, and isn't in `roots`. An owned model can own others, but not itself. Relations say nothing about storage: the owner's `storage.relations` states in which field or column the data lies."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 177 — Ownership replaces relation strategy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

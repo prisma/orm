@@ -15,6 +15,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'mongo/decimal128@1': 'mongo/decimal128',
   'mongo/decimal128-bignumber@1': 'mongo/decimal128',
   'mongo/binary@1': 'mongo/binary',
+  'mongo/uuid@1': 'mongo/uuid',
   'mongo/json@1': 'mongo/json',
   'mongo/bson@1': 'mongo/bson',
   'mongo/date-instant@1': 'mongo/date',

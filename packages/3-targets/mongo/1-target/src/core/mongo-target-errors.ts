@@ -1,4 +1,8 @@
-import type { StructuredError, StructuredErrorOptions } from '@internal/utils/structured-error';
+import type {
+  NextAction,
+  StructuredError,
+  StructuredErrorOptions,
+} from '@internal/utils/structured-error';
 import { structuredError } from '@internal/utils/structured-error';
 
 export type MongoTargetErrorCode =
@@ -24,6 +28,67 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.PRECHECK_FAILED'
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
+
+/** The step after a change in a `migration.ts`. */
+const RUN_MIGRATION_TS: NextAction = {
+  kind: 'run-command',
+  label: 'Run the file again',
+  command: 'node <migration folder>/migration.ts',
+};
+
+/** What to do about an error, as prose and as steps. */
+export interface Advice {
+  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
+}
+
+const GO_AROUND =
+  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+
+/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
+export function correctOrGoAround(
+  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
+  change: string,
+): Advice {
+  const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
+  return {
+    fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
+    nextActions: [
+      { kind: 'edit-file', label: correct },
+      RUN_MIGRATION_TS,
+      { kind: 'user-choice', label: GO_AROUND },
+      {
+        kind: 'open-url',
+        label: 'The steps for going around a migration',
+        url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+      },
+    ],
+  };
+}
+
+export const EXTENSION_MIGRATION_TEXT =
+  'This migration belongs to an extension, so only a new version of the extension can change its operations';
+
+const ASK_FOR_RELEASE =
+  'Ask the author of the extension for a release with a migration that goes around this one';
+
+/** For a migration an extension ships, which the application can neither change nor go around. */
+export const ASK_EXTENSION_AUTHOR: Advice = {
+  fix: `This migration belongs to an extension, so leave its files as they are. ${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
+  nextActions: [
+    {
+      kind: 'user-choice',
+      label: ASK_FOR_RELEASE,
+      reason: 'This migration belongs to an extension, so leave its files as they are.',
+    },
+    { kind: 'user-choice', label: 'Install that release' },
+    {
+      kind: 'run-command',
+      label: 'Write the new migration into your project, and then run the command again',
+      command: '{bin} contract emit',
+    },
+  ],
+};
 
 export function mongoTargetError(
   code: MongoTargetErrorCode,

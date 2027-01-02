@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "One plain-data definition and one builder per family"
+description: "Each source of a contract, such as TypeScript, Prisma 8 PSL or a Prisma 6 schema, produces one plain-data definition, and one builder per family turns it into the contract. The builder checks each family rule once, returns refusals as data, and never tidies what the source wrote. MongoDB works this way. SQL doesn't fully: its builder throws the first refusal, and PSL adds polymorphism afterwards."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 306 — One plain-data definition and one builder per family
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -49,7 +58,7 @@ The builder takes the definition, the codec lookup and the stack's data types. I
 
 Most refusals carry names and values, and each source words them. Some carry a sentence the builder wrote (`reason`, `message`, `signature`), which the sources pass through as written; where a source needs its own wording, the refusal carries a closed set of reasons instead, as the index shape rules do.
 
-The builder checks the assembled contract last. Of those refusals (kind `validator`), the one of an id whose type cannot be an `_id` in MongoDB comes back beside any other. The rest come back only when nothing else was refused, so a user sees them in a second round, after fixing the others.
+The builder checks the assembled contract last. Those refusals (kind `validator`) come back only when nothing else was refused, so a user sees them in a second round, after fixing the others.
 
 ### The sources
 

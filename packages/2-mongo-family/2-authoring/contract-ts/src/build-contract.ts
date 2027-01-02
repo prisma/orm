@@ -19,6 +19,7 @@ import {
   checkValueObjectExecutionDefaults,
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
+import { checkModelOwnership } from './build-model-ownership';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
@@ -74,6 +75,7 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
+  checkModelOwnership({ ...definition, models }, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
@@ -92,6 +94,8 @@ export function buildMongoContractFromDefinition(
     namespaceId,
     refusals,
   });
+  if (refusals.length > 0) return notOk({ refusals, warnings });
+
   const controlPolicies = {
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, collection]) => [name, collection.control]),
@@ -104,15 +108,17 @@ export function buildMongoContractFromDefinition(
     enums: builtEnums,
     lookups,
     controlPolicies,
-  }).filter((refusal) =>
-    refusals.length > 0
-      ? refusal.kind === 'documentId'
-      : definition.writesCollectionValidators || !isAboutEnumListing(refusal),
-  );
-  for (const refusal of validatorRefusals) {
-    refusals.push({ kind: 'validator', key: validatorRefusalKey(refusal), refusal });
+  }).filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal));
+  if (validatorRefusals.length > 0) {
+    return notOk({
+      refusals: validatorRefusals.map((refusal) => ({
+        kind: 'validator' as const,
+        key: validatorRefusalKey(refusal),
+        refusal,
+      })),
+      warnings,
+    });
   }
-  if (refusals.length > 0) return notOk({ refusals, warnings });
 
   const storageValueSets = mongoValueSetsOf(builtEnums);
   const validators = definition.writesCollectionValidators

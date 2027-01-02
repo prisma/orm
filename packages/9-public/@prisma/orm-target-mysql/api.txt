@@ -159,11 +159,11 @@
 (not exported) class MysqlAdapterImpl, readonly required property targetId: TargetId
 (not exported) class MysqlAdapterImpl, required method lower(ast: AnyQueryAst, context: LowererContext<MysqlContract>): LoweredStatement
 (not exported) class MysqlAdapterImpl<TargetId extends string> implements Adapter<AnyQueryAst, MysqlContract, LoweredStatement>
-(not exported) class MysqlBigintCodec extends CodecImpl<typeof MYSQL_BIGINT_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint | string, bigint>
+(not exported) class MysqlBigintCodec extends SyncCodecImpl<typeof MYSQL_BIGINT_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint, bigint, bigint | string>
 (not exported) class MysqlBigintCodec, required method fromDataTypeValue(value: DataTypeValue<string>): bigint
-(not exported) class MysqlBigintCodec, required method fromWire(wire: bigint | string, _ctx: CodecCallContext): Promise<bigint>
+(not exported) class MysqlBigintCodec, required method fromWireSync(wire: bigint | string, _ctx: CodecCallContext): bigint
 (not exported) class MysqlBigintCodec, required method toDataTypeValue(input: bigint): DataTypeValue
-(not exported) class MysqlBigintCodec, required method toWire(value: bigint, _ctx: CodecCallContext): Promise<bigint>
+(not exported) class MysqlBigintCodec, required method toWireSync(value: bigint, _ctx: CodecCallContext): bigint
 (not exported) class MysqlBigintDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlBigintDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlBigintDescriptor, readonly required property codecId: "mysql/bigint@1"
@@ -172,11 +172,11 @@
 (not exported) class MysqlBigintDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlBigintDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlBigintCodec
 (not exported) class MysqlBigintDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlBigintNumberCodec extends CodecImpl<typeof MYSQL_BIGINT_NUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], number | string, number>
+(not exported) class MysqlBigintNumberCodec extends SyncCodecImpl<typeof MYSQL_BIGINT_NUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, number | string>
 (not exported) class MysqlBigintNumberCodec, required method fromDataTypeValue(value: DataTypeValue<string>): number
-(not exported) class MysqlBigintNumberCodec, required method fromWire(wire: number | string, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class MysqlBigintNumberCodec, required method fromWireSync(wire: number | string, ctx: SqlCodecCallContext): number
 (not exported) class MysqlBigintNumberCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class MysqlBigintNumberCodec, required method toWire(value: number, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class MysqlBigintNumberCodec, required method toWireSync(value: number, ctx: SqlCodecCallContext): number
 (not exported) class MysqlBigintNumberDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlBigintNumberDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlBigintNumberDescriptor, readonly required property codecId: "mysql/bigintnumber@1"
@@ -185,11 +185,11 @@
 (not exported) class MysqlBigintNumberDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlBigintNumberDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlBigintNumberCodec
 (not exported) class MysqlBigintNumberDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlBooleanCodec extends CodecImpl<typeof MYSQL_BOOLEAN_CODEC_ID, readonly ['equality', 'boolean'], number | string, boolean>
+(not exported) class MysqlBooleanCodec extends SyncCodecImpl<typeof MYSQL_BOOLEAN_CODEC_ID, readonly ['equality', 'boolean'], number, boolean, number | string>
 (not exported) class MysqlBooleanCodec, required method fromDataTypeValue(value: DataTypeValue<boolean>): boolean
-(not exported) class MysqlBooleanCodec, required method fromWire(wire: number | string, ctx: SqlCodecCallContext): Promise<boolean>
+(not exported) class MysqlBooleanCodec, required method fromWireSync(wire: number | string, ctx: SqlCodecCallContext): boolean
 (not exported) class MysqlBooleanCodec, required method toDataTypeValue(input: boolean): DataTypeValue
-(not exported) class MysqlBooleanCodec, required method toWire(value: boolean, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class MysqlBooleanCodec, required method toWireSync(value: boolean, ctx: SqlCodecCallContext): number
 (not exported) class MysqlBooleanDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlBooleanDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlBooleanDescriptor, readonly required property codecId: "mysql/boolean@1"
@@ -205,11 +205,11 @@
 (not exported) class MysqlControlDriverFor, required method databaseName(): Promise<string | undefined>
 (not exported) class MysqlControlDriverFor, required method query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<{ readonly rows: Row[]; }>
 (not exported) class MysqlControlDriverFor<TargetId extends string> implements SqlControlDriverInstance<TargetId>
-(not exported) class MysqlDateStringCodec extends CodecImpl<typeof MYSQL_DATE_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class MysqlDateStringCodec extends SyncCodecImpl<typeof MYSQL_DATE_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class MysqlDateStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlDateStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDateStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDateStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlDateStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDateStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDateStringDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlDateStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDateStringDescriptor, readonly required property codecId: "mysql/date-string@1"
@@ -218,11 +218,11 @@
 (not exported) class MysqlDateStringDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlDateStringDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlDateStringCodec
 (not exported) class MysqlDateStringDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlDateTemporalCodec extends CodecImpl<typeof MYSQL_DATE_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainDate>
+(not exported) class MysqlDateTemporalCodec extends SyncCodecImpl<typeof MYSQL_DATE_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainDate>
 (not exported) class MysqlDateTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainDate
-(not exported) class MysqlDateTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDate>
+(not exported) class MysqlDateTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDate
 (not exported) class MysqlDateTemporalCodec, required method toDataTypeValue(input: Temporal.PlainDate): DataTypeValue
-(not exported) class MysqlDateTemporalCodec, required method toWire(value: Temporal.PlainDate, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDateTemporalCodec, required method toWireSync(value: Temporal.PlainDate, _ctx: CodecCallContext): string
 (not exported) class MysqlDateTemporalDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlDateTemporalDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDateTemporalDescriptor, readonly required property codecId: "mysql/date-temporal@1"
@@ -230,11 +230,11 @@
 (not exported) class MysqlDateTemporalDescriptor, readonly required property paramsSchema: undefined
 (not exported) class MysqlDateTemporalDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlDateTemporalDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlDateTemporalCodec
-(not exported) class MysqlDatetimeCodec extends CodecImpl<typeof MYSQL_DATETIME_CODEC_ID, readonly ['equality', 'order'], string, Date>
+(not exported) class MysqlDatetimeCodec extends SyncCodecImpl<typeof MYSQL_DATETIME_CODEC_ID, readonly ['equality', 'order'], string, Date>
 (not exported) class MysqlDatetimeCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Date
-(not exported) class MysqlDatetimeCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Date>
+(not exported) class MysqlDatetimeCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Date
 (not exported) class MysqlDatetimeCodec, required method toDataTypeValue(input: Date): DataTypeValue
-(not exported) class MysqlDatetimeCodec, required method toWire(value: Date, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDatetimeCodec, required method toWireSync(value: Date, _ctx: CodecCallContext): string
 (not exported) class MysqlDatetimeDescriptor extends MysqlCodecDescriptor<DatetimeParams>
 (not exported) class MysqlDatetimeDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDatetimeDescriptor, readonly required property codecId: "mysql/datetime@1"
@@ -242,11 +242,11 @@
 (not exported) class MysqlDatetimeDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; }, {}>
 (not exported) class MysqlDatetimeDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlDatetimeDescriptor, required method factory(params: DatetimeParams): (ctx: CodecInstanceContext) => MysqlDatetimeCodec
-(not exported) class MysqlDatetimeStringCodec extends CodecImpl<typeof MYSQL_DATETIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class MysqlDatetimeStringCodec extends SyncCodecImpl<typeof MYSQL_DATETIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class MysqlDatetimeStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlDatetimeStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDatetimeStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDatetimeStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlDatetimeStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDatetimeStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDatetimeStringDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlDatetimeStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDatetimeStringDescriptor, readonly required property codecId: "mysql/datetime-string@1"
@@ -255,11 +255,11 @@
 (not exported) class MysqlDatetimeStringDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlDatetimeStringDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlDatetimeStringCodec
 (not exported) class MysqlDatetimeStringDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlDatetimeTemporalCodec extends CodecImpl<typeof MYSQL_DATETIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.Instant>
+(not exported) class MysqlDatetimeTemporalCodec extends SyncCodecImpl<typeof MYSQL_DATETIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.Instant>
 (not exported) class MysqlDatetimeTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant
-(not exported) class MysqlDatetimeTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant>
+(not exported) class MysqlDatetimeTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant
 (not exported) class MysqlDatetimeTemporalCodec, required method toDataTypeValue(input: Temporal.Instant): DataTypeValue
-(not exported) class MysqlDatetimeTemporalCodec, required method toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDatetimeTemporalCodec, required method toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string
 (not exported) class MysqlDatetimeTemporalDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlDatetimeTemporalDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDatetimeTemporalDescriptor, readonly required property codecId: "mysql/datetime-temporal@1"
@@ -267,11 +267,11 @@
 (not exported) class MysqlDatetimeTemporalDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; }, {}>
 (not exported) class MysqlDatetimeTemporalDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlDatetimeTemporalDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlDatetimeTemporalCodec
-(not exported) class MysqlDecimalBigNumberCodec extends CodecImpl<typeof MYSQL_DECIMAL_BIGNUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], string, BigNumber>
+(not exported) class MysqlDecimalBigNumberCodec extends SyncCodecImpl<typeof MYSQL_DECIMAL_BIGNUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], string, BigNumber>
 (not exported) class MysqlDecimalBigNumberCodec, required method fromDataTypeValue(value: DataTypeValue<string>): BigNumber
-(not exported) class MysqlDecimalBigNumberCodec, required method fromWire(wire: string, _ctx: SqlCodecCallContext): Promise<BigNumber>
+(not exported) class MysqlDecimalBigNumberCodec, required method fromWireSync(wire: string, _ctx: SqlCodecCallContext): BigNumber
 (not exported) class MysqlDecimalBigNumberCodec, required method toDataTypeValue(input: BigNumber): DataTypeValue
-(not exported) class MysqlDecimalBigNumberCodec, required method toWire(value: BigNumber, ctx: SqlCodecCallContext): Promise<string>
+(not exported) class MysqlDecimalBigNumberCodec, required method toWireSync(value: BigNumber, ctx: SqlCodecCallContext): string
 (not exported) class MysqlDecimalBigNumberDescriptor extends MysqlCodecDescriptor<DecimalParams>
 (not exported) class MysqlDecimalBigNumberDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDecimalBigNumberDescriptor, protected required method wrappedParameter(parameter: AnyParamRef, params: DecimalParams | undefined): AnyExpression
@@ -280,11 +280,11 @@
 (not exported) class MysqlDecimalBigNumberDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; scale?: number; }, {}>
 (not exported) class MysqlDecimalBigNumberDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlDecimalBigNumberDescriptor, required method factory(params: DecimalParams): (ctx: CodecInstanceContext) => MysqlDecimalBigNumberCodec
-(not exported) class MysqlDecimalCodec extends CodecImpl<typeof MYSQL_DECIMAL_CODEC_ID, readonly ['equality', 'order', 'numeric'], string, string>
+(not exported) class MysqlDecimalCodec extends SyncCodecImpl<typeof MYSQL_DECIMAL_CODEC_ID, readonly ['equality', 'order', 'numeric'], string, string>
 (not exported) class MysqlDecimalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlDecimalCodec, required method fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string>
+(not exported) class MysqlDecimalCodec, required method fromWireSync(wire: string, ctx: SqlCodecCallContext): string
 (not exported) class MysqlDecimalCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlDecimalCodec, required method toWire(value: string, ctx: SqlCodecCallContext): Promise<string>
+(not exported) class MysqlDecimalCodec, required method toWireSync(value: string, ctx: SqlCodecCallContext): string
 (not exported) class MysqlDecimalDescriptor extends MysqlCodecDescriptor<DecimalParams>
 (not exported) class MysqlDecimalDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDecimalDescriptor, protected required method wrappedParameter(parameter: AnyParamRef, params: DecimalParams | undefined): AnyExpression
@@ -294,11 +294,11 @@
 (not exported) class MysqlDecimalDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; scale?: number; }, {}>
 (not exported) class MysqlDecimalDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlDecimalDescriptor, required method factory(params: DecimalParams): (ctx: CodecInstanceContext) => MysqlDecimalCodec
-(not exported) class MysqlDoubleCodec extends CodecImpl<typeof MYSQL_DOUBLE_CODEC_ID, readonly ['equality', 'order', 'numeric'], number | string, number>
+(not exported) class MysqlDoubleCodec extends SyncCodecImpl<typeof MYSQL_DOUBLE_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, number | string>
 (not exported) class MysqlDoubleCodec, required method fromDataTypeValue(value: DataTypeValue<number>): number
-(not exported) class MysqlDoubleCodec, required method fromWire(wire: number | string, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class MysqlDoubleCodec, required method fromWireSync(wire: number | string, ctx: SqlCodecCallContext): number
 (not exported) class MysqlDoubleCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class MysqlDoubleCodec, required method toWire(value: number, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class MysqlDoubleCodec, required method toWireSync(value: number, ctx: SqlCodecCallContext): number
 (not exported) class MysqlDoubleDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlDoubleDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDoubleDescriptor, readonly required property codecId: "mysql/double@1"
@@ -307,11 +307,11 @@
 (not exported) class MysqlDoubleDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlDoubleDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlDoubleCodec
 (not exported) class MysqlDoubleDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlDurationStringCodec extends CodecImpl<typeof MYSQL_DURATION_STRING_CODEC_ID, readonly ['equality'], string, string>
+(not exported) class MysqlDurationStringCodec extends SyncCodecImpl<typeof MYSQL_DURATION_STRING_CODEC_ID, readonly ['equality'], string, string>
 (not exported) class MysqlDurationStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlDurationStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDurationStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDurationStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlDurationStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlDurationStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlDurationStringDescriptor extends MysqlCodecDescriptor<DurationParams>
 (not exported) class MysqlDurationStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlDurationStringDescriptor, readonly required property codecId: "mysql/duration-string@1"
@@ -320,11 +320,11 @@
 (not exported) class MysqlDurationStringDescriptor, readonly required property traits: readonly ["equality"]
 (not exported) class MysqlDurationStringDescriptor, required method factory(_params: DurationParams): (ctx: CodecInstanceContext) => MysqlDurationStringCodec
 (not exported) class MysqlDurationStringDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlEnumCodec extends CodecImpl<typeof MYSQL_ENUM_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+(not exported) class MysqlEnumCodec extends SyncCodecImpl<typeof MYSQL_ENUM_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 (not exported) class MysqlEnumCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlEnumCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlEnumCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlEnumCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlEnumCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlEnumCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlEnumDescriptor extends MysqlCodecDescriptor<EnumParams>
 (not exported) class MysqlEnumDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlEnumDescriptor, readonly required property codecId: "mysql/enum@1"
@@ -333,11 +333,11 @@
 (not exported) class MysqlEnumDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 (not exported) class MysqlEnumDescriptor, required method factory(params: EnumParams): (ctx: CodecInstanceContext) => MysqlEnumCodec
 (not exported) class MysqlEnumDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlIntCodec extends CodecImpl<typeof MYSQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number | string, number>
+(not exported) class MysqlIntCodec extends SyncCodecImpl<typeof MYSQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, number | string>
 (not exported) class MysqlIntCodec, required method fromDataTypeValue(value: DataTypeValue<number>): number
-(not exported) class MysqlIntCodec, required method fromWire(wire: number | string, _ctx: CodecCallContext): Promise<number>
+(not exported) class MysqlIntCodec, required method fromWireSync(wire: number | string, _ctx: CodecCallContext): number
 (not exported) class MysqlIntCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class MysqlIntCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
+(not exported) class MysqlIntCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
 (not exported) class MysqlIntDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlIntDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlIntDescriptor, readonly required property codecId: "mysql/int@1"
@@ -346,11 +346,11 @@
 (not exported) class MysqlIntDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 (not exported) class MysqlIntDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlIntCodec
 (not exported) class MysqlIntDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlJsonCodec extends CodecImpl<typeof MYSQL_JSON_CODEC_ID, readonly [], string, JsonValue>
+(not exported) class MysqlJsonCodec extends SyncCodecImpl<typeof MYSQL_JSON_CODEC_ID, readonly [], string, JsonValue>
 (not exported) class MysqlJsonCodec, required method fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue
-(not exported) class MysqlJsonCodec, required method fromWire(wire: string, ctx: SqlCodecCallContext): Promise<JsonValue>
+(not exported) class MysqlJsonCodec, required method fromWireSync(wire: string, ctx: SqlCodecCallContext): JsonValue
 (not exported) class MysqlJsonCodec, required method toDataTypeValue(input: JsonValue): DataTypeValue
-(not exported) class MysqlJsonCodec, required method toWire(value: JsonValue, ctx: SqlCodecCallContext): Promise<string>
+(not exported) class MysqlJsonCodec, required method toWireSync(value: JsonValue, ctx: SqlCodecCallContext): string
 (not exported) class MysqlJsonDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlJsonDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlJsonDescriptor, readonly required property codecId: "mysql/json@1"
@@ -358,11 +358,11 @@
 (not exported) class MysqlJsonDescriptor, readonly required property paramsSchema: undefined
 (not exported) class MysqlJsonDescriptor, readonly required property traits: readonly []
 (not exported) class MysqlJsonDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlJsonCodec
-(not exported) class MysqlLongblobCodec extends CodecImpl<typeof MYSQL_LONGBLOB_CODEC_ID, readonly ['equality', 'order'], Uint8Array | string, Uint8Array>
+(not exported) class MysqlLongblobCodec extends SyncCodecImpl<typeof MYSQL_LONGBLOB_CODEC_ID, readonly ['equality', 'order'], Uint8Array, Uint8Array, Uint8Array | string>
 (not exported) class MysqlLongblobCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Uint8Array
-(not exported) class MysqlLongblobCodec, required method fromWire(wire: Uint8Array | string, ctx: SqlCodecCallContext): Promise<Uint8Array>
+(not exported) class MysqlLongblobCodec, required method fromWireSync(wire: Uint8Array | string, ctx: SqlCodecCallContext): Uint8Array
 (not exported) class MysqlLongblobCodec, required method toDataTypeValue(input: Uint8Array): DataTypeValue
-(not exported) class MysqlLongblobCodec, required method toWire(value: Uint8Array, ctx: SqlCodecCallContext): Promise<Uint8Array>
+(not exported) class MysqlLongblobCodec, required method toWireSync(value: Uint8Array, ctx: SqlCodecCallContext): Uint8Array
 (not exported) class MysqlLongblobDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlLongblobDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlLongblobDescriptor, readonly required property codecId: "mysql/longblob@1"
@@ -378,11 +378,11 @@
 (not exported) class MysqlOpFactoryCallNode, protected required method lowererFor(lowerer: ExecuteRequestLowerer | undefined): ExecuteRequestLowerer
 (not exported) class MysqlOpFactoryCallNode, protected required method targetIdFor(targetId: string | undefined): string
 (not exported) class MysqlOpFactoryCallNode, required method importRequirements(): readonly ImportRequirement[]
-(not exported) class MysqlTextCodec extends CodecImpl<typeof MYSQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+(not exported) class MysqlTextCodec extends SyncCodecImpl<typeof MYSQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 (not exported) class MysqlTextCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlTextCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTextCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTextCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlTextCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTextCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTextDescriptor extends MysqlCodecDescriptor<void>
 (not exported) class MysqlTextDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTextDescriptor, readonly required property codecId: "mysql/text@1"
@@ -391,11 +391,11 @@
 (not exported) class MysqlTextDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 (not exported) class MysqlTextDescriptor, required method factory(): (ctx: CodecInstanceContext) => MysqlTextCodec
 (not exported) class MysqlTextDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlTimeStringCodec extends CodecImpl<typeof MYSQL_TIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class MysqlTimeStringCodec extends SyncCodecImpl<typeof MYSQL_TIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class MysqlTimeStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlTimeStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimeStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTimeStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlTimeStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimeStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTimeStringDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlTimeStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTimeStringDescriptor, readonly required property codecId: "mysql/time-string@1"
@@ -404,11 +404,11 @@
 (not exported) class MysqlTimeStringDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlTimeStringDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlTimeStringCodec
 (not exported) class MysqlTimeStringDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlTimeTemporalCodec extends CodecImpl<typeof MYSQL_TIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainTime>
+(not exported) class MysqlTimeTemporalCodec extends SyncCodecImpl<typeof MYSQL_TIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainTime>
 (not exported) class MysqlTimeTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainTime
-(not exported) class MysqlTimeTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainTime>
+(not exported) class MysqlTimeTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainTime
 (not exported) class MysqlTimeTemporalCodec, required method toDataTypeValue(input: Temporal.PlainTime): DataTypeValue
-(not exported) class MysqlTimeTemporalCodec, required method toWire(value: Temporal.PlainTime, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimeTemporalCodec, required method toWireSync(value: Temporal.PlainTime, _ctx: CodecCallContext): string
 (not exported) class MysqlTimeTemporalDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlTimeTemporalDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTimeTemporalDescriptor, readonly required property codecId: "mysql/time-temporal@1"
@@ -416,11 +416,11 @@
 (not exported) class MysqlTimeTemporalDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; }, {}>
 (not exported) class MysqlTimeTemporalDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlTimeTemporalDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlTimeTemporalCodec
-(not exported) class MysqlTimestampDateCodec extends CodecImpl<typeof MYSQL_TIMESTAMP_DATE_CODEC_ID, readonly ['equality', 'order'], string, Date>
+(not exported) class MysqlTimestampDateCodec extends SyncCodecImpl<typeof MYSQL_TIMESTAMP_DATE_CODEC_ID, readonly ['equality', 'order'], string, Date>
 (not exported) class MysqlTimestampDateCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Date
-(not exported) class MysqlTimestampDateCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Date>
+(not exported) class MysqlTimestampDateCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Date
 (not exported) class MysqlTimestampDateCodec, required method toDataTypeValue(input: Date): DataTypeValue
-(not exported) class MysqlTimestampDateCodec, required method toWire(value: Date, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimestampDateCodec, required method toWireSync(value: Date, _ctx: CodecCallContext): string
 (not exported) class MysqlTimestampDateDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlTimestampDateDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTimestampDateDescriptor, readonly required property codecId: "mysql/timestamp-date@1"
@@ -428,11 +428,11 @@
 (not exported) class MysqlTimestampDateDescriptor, readonly required property paramsSchema: ObjectType<{ precision?: number; }, {}>
 (not exported) class MysqlTimestampDateDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlTimestampDateDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlTimestampDateCodec
-(not exported) class MysqlTimestampStringCodec extends CodecImpl<typeof MYSQL_TIMESTAMP_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class MysqlTimestampStringCodec extends SyncCodecImpl<typeof MYSQL_TIMESTAMP_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class MysqlTimestampStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class MysqlTimestampStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimestampStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTimestampStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class MysqlTimestampStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimestampStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 (not exported) class MysqlTimestampStringDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlTimestampStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTimestampStringDescriptor, readonly required property codecId: "mysql/timestamp-string@1"
@@ -441,11 +441,11 @@
 (not exported) class MysqlTimestampStringDescriptor, readonly required property traits: readonly ["equality", "order"]
 (not exported) class MysqlTimestampStringDescriptor, required method factory(params: PrecisionParams): (ctx: CodecInstanceContext) => MysqlTimestampStringCodec
 (not exported) class MysqlTimestampStringDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
-(not exported) class MysqlTimestampTemporalCodec extends CodecImpl<typeof MYSQL_TIMESTAMP_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.Instant>
+(not exported) class MysqlTimestampTemporalCodec extends SyncCodecImpl<typeof MYSQL_TIMESTAMP_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.Instant>
 (not exported) class MysqlTimestampTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant
-(not exported) class MysqlTimestampTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant>
+(not exported) class MysqlTimestampTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant
 (not exported) class MysqlTimestampTemporalCodec, required method toDataTypeValue(input: Temporal.Instant): DataTypeValue
-(not exported) class MysqlTimestampTemporalCodec, required method toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string>
+(not exported) class MysqlTimestampTemporalCodec, required method toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string
 (not exported) class MysqlTimestampTemporalDescriptor extends MysqlCodecDescriptor<PrecisionParams>
 (not exported) class MysqlTimestampTemporalDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
 (not exported) class MysqlTimestampTemporalDescriptor, readonly required property codecId: "mysql/timestamp-temporal@1"

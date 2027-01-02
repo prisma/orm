@@ -102,7 +102,7 @@ Each pull request ticks, in its `## Kind of change` section, every kind of chang
 Check the kinds against the diff. Judge the kind yourself from the diff, title and Linear context when:
 
 - the description has no `## Kind of change` section, as for pull requests merged before the section existed, bot pull requests, which the check skips, and fixes merged from a private security advisory, which have no public pull request;
-- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes;
+- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes (for an improved error or warning, **Bug fix** is right only when the old message, advice or handling was a mistake, as [Kinds of change](../../docs/releases/README.md#kinds-of-change) says);
 - the diff rejects input an earlier release accepted (new validation, a removed option, a stricter parser) and **Rejects input that an earlier release accepted** is not ticked.
 
 Keep a list of every judgment you make in this step: each pull request or commit whose kind you chose yourself, whose ticked kinds you changed, or whose **Rejects input that an earlier release accepted** box you added, with what you decided and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.

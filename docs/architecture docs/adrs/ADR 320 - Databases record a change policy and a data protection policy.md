@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Databases record a change policy and a data protection policy"
+description: "Each database records whether migrations, or `db update`, `db init` and `db sign`, may change it, and whether it may lose data or widen access. Commands obey, except `db sign --force`. A ref declares the policies that its database should have. If they differ, the command refuses, and only `--permit-policy-change` writes the ref's policies. No error offers this flag unless the user gave it."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/errors.md"
+---
+
 # ADR 320 — Databases record a change policy and a data protection policy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Amended by** [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md): `prisma db sign --force` signs a database whose change policy does not permit `reconcile`. It overrides only that refusal, changes no policy, and is offered by no error or advice.
 

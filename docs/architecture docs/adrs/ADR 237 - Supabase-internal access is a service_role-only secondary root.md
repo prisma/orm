@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Supabase-internal access is a `service_role`-only secondary root"
+description: "Applications query Supabase's own tables, such as `auth.users`, only through `db.asServiceRole().supabase`, a separate client for the extension's contract. Its queries run as the role that logs in, and not as `service_role`. The two contracts are never merged, so no query or transaction spans both. It is meant for reading: use Supabase's admin API to manage users."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 237 — Supabase-internal access is a `service_role`-only secondary root
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 **Status:** Accepted
 

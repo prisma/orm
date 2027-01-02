@@ -324,6 +324,130 @@ enum: two members with one stored value
   valid
 view with @id
   error: Error validating: Views cannot have primary keys.
+relation: unnamed beside a named one
+  valid
+relation: the name only on the list side
+  error: Error validating field `ps` in model `U`: The relation field `ps` on model `U` is missing an opposite relation field on the model `P`. Either run `prisma format` or add it manually.
+  error: Error validating field `u` in model `P`: The relation field `u` on model `P` is missing an opposite relation field on the model `U`. Either run `prisma format` or add it manually.
+relation: no opposite field
+  error: Error validating field `ps` in model `U`: The relation field `ps` on model `U` is missing an opposite relation field on the model `P`. Either run `prisma format` or add it manually.
+relation: a key on neither side
+  error: Error parsing attribute "@relation": The relation fields `u` on Model `P` and `p` on Model `U` do not provide the `fields` argument in the @relation attribute. You have to provide it on one of the two fields.
+  error: Error parsing attribute "@relation": The relation fields `p` on Model `U` and `u` on Model `P` do not provide the `fields` argument in the @relation attribute. You have to provide it on one of the two fields.
+  error: Error parsing attribute "@relation": The relation fields `u` on Model `P` and `p` on Model `U` do not provide the `references` argument in the @relation attribute. You have to provide it on one of the two fields.
+  error: Error parsing attribute "@relation": The relation fields `p` on Model `U` and `u` on Model `P` do not provide the `references` argument in the @relation attribute. You have to provide it on one of the two fields.
+relation: empty lists on the list side
+  valid
+relation: optional over a required key
+  valid
+relation: optional over an optional key
+  valid
+relation: required over an optional key
+  error: Error validating: The relation field `u` uses the scalar fields uId. At least one of those fields is optional. Hence the relation field must be optional as well.
+relation: optional over the @id
+  valid
+relation: optional over the @id, made optional
+  error: Error parsing attribute "@id": Fields that are marked as id must be required.
+relation: optional over a list
+  valid
+relation: over a key with @ignore
+  valid
+relation: over a key with @ignore, key side removed
+  error: Error validating field `ps` in model `U`: The relation field `ps` on model `U` is missing an opposite relation field on the model `P`. Either run `prisma format` or add it manually.
+relation: over a key with @ignore, both sides removed
+  valid
+relation: one-to-one key with @unique @ignore
+  valid
+relation: one-to-one key with @ignore, @unique removed
+  error: Error parsing attribute "@relation": A one-to-one relation must use unique fields on the defining side. Either add an `@unique` attribute to the field `uId`, or change the relation to one-to-many.
+relation: to a field with @unique @ignore
+  valid
+relation: to a field with @ignore, @unique removed
+  error: Error parsing attribute "@relation": The argument `references` must refer to a unique criterion in the related model. Consider adding an `@unique` attribute to the field `k` in the model `U`.
+relation: to a view
+  valid
+relation: to a view, view removed
+  error: Type "V" is neither a built-in type, nor refers to another model, composite type, or enum.
+relation: self, @ignore on the key side
+  valid
+enum: two members with one stored value, on an index
+  valid
+enum: no members
+  error: Error validating: An enum must have at least one value.
+names: a model named like the generator
+  valid
+names: a model named like the datasource
+  valid
+names: an enum named like the datasource
+  valid
+names: a generator named like the datasource
+  valid
+composite: field named straße
+  valid
+composite: @map to straße
+  valid
+composite: field named with a non-ASCII digit
+  error: Error validating: This line is not a valid field or attribute definition.
+generator: a dotted value for a setting of its own
+  valid
+datasource: none
+  error: Native type ObjectId is not supported for Default connector.
+  error: Error parsing attribute "@default": The current connector does not support the `auto()` function.
+datasource: no url
+  error: Argument "url" is missing in data source block "db".
+datasource: another provider
+  error: Error validating datasource `db`: the URL must start with the protocol `postgresql://` or `postgres://`.
+names: a model named unbound
+  valid
+names: a model named unbound, renamed
+  valid
+names: a model named mixin
+  valid
+names: a model named mixin, renamed
+  valid
+names: a model named NaN
+  valid
+names: an enum named mixin
+  valid
+names: a type named Infinity
+  valid
+names: a field named NaN
+  valid
+names: a field named NaN, renamed
+  valid
+names: an enum member named Infinity
+  valid
+names: an enum member named Infinity, renamed
+  valid
+names: a field named true in an index
+  valid
+composite: field that starts with a digit
+  valid
+composite: field that starts with a digit, renamed
+  valid
+composite: field that starts with a digit, with @map
+  valid
+composite: that field renamed to its stored name
+  valid
+names: a generator named NaN, after a tab
+  valid
+enum: a default of a member named true
+  valid
+composite: field named NaN
+  valid
+spaces: a no-break space between the words
+  valid
+spaces: an ideographic space
+  valid
+stored: a field stored as __proto__
+  valid
+stored: a collection named __proto__
+  valid
+relation: self, without NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`, and `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+relation: two lists without keys
+  error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
+  error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
 === push fulltext
 Prisma schema loaded from fulltext.prisma
 Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"

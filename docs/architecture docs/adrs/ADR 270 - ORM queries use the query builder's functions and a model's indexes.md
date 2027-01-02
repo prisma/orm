@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "ORM queries use the query builder's functions and a model's indexes"
+description: "In the SQL ORM, the callbacks of `where` and `orderBy` get a second argument, `{ fns, indexes }`: the functions of the SQL query builder, also those of extensions, and the model's indexes by name. So an ORM query can search a full-text index over several fields without repeating its definition. Both query interfaces share this code. MongoDB has neither."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 270 — ORM queries use the query builder's functions and a model's indexes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-09

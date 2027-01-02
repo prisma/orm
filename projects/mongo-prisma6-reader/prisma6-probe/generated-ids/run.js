@@ -1,6 +1,5 @@
 const { writeFileSync } = require('node:fs');
 const { PrismaClient } = require('@prisma/client');
-const { PrismaClient: IgnoredClient } = require('./ignored-client');
 const { MongoClient } = require('mongodb');
 const { EJSON } = require('bson');
 
@@ -41,18 +40,7 @@ const MODELS = ['Uuid', 'Uuid4', 'Uuid7', 'Cuid', 'Cuid1', 'Cuid2', 'Ulid', 'Nan
   console.log('children of the parent', await p.event.count({ where: { uuidId: parent.id } }));
   writeFileSync('/out/documents.json', `${EJSON.stringify(documents, null, 2)}\n`);
 
-  const ignored = new IgnoredClient();
-  await ignored.user.create({ data: { id: 'u' } });
-  for (const field of ['posts', 'comments', 'profile']) {
-    await attempt(`include User.${field} while its other side is @ignore`, () =>
-      ignored.user.findMany({ include: { [field]: true } }),
-    );
-  }
-  await attempt('create a Post whose relation is @ignore', () =>
-    ignored.post.create({ data: { id: 'p', authorId: 'u' } }),
-  );
   await p.$disconnect();
-  await ignored.$disconnect();
   await mongo.close();
 })().catch((error) => {
   console.error(error);

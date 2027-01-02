@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration structure & operations"
+description: "A migration is a directed step from one contract hash to another, not a place in an order of files. The graph is rebuilt from the migration files, with no ledger on disk. A hash of the content identifies each migration. Two migrations between the same contracts are kept. Each family writes checks in its own terms, and there is no common vocabulary of named checks. What the record says of squashing, pruning, `graph.index.json` and contracts inside `migration.json` no longer holds."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 028 — Migration structure & operations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -54,7 +63,7 @@ Together, they form composable primitives: ADR 028 provides the mechanisms, ADR 
   - ops list in JSON IR or typed program reference
   - pre and post check sets
   - labels optional metadata like branch or tag
-  - verified proofs such as shadow apply result, planner version, adapter profile
+  - verified proofs such as planner version, adapter profile
   - createdAt timestamp for deterministic ordering (recorded in edge manifest)
   - archived boolean flag marking edges superseded by baseline (kept for audit, ignored for pathfinding)
 
@@ -180,7 +189,7 @@ All path operations reconstruct the graph from migration files by default. The o
 Ops in `ops.json` resolve to executors at apply time:
 - Core ops are executed by the target adapter and honor transactional semantics and idempotency (ADR 037, ADR 038).
 - Extension ops carry `kind: "ext.op"` and `extId`; they are validated and executed by the corresponding extension pack.
-- Pre/post checks use `{ description, sql }` for SQL targets (this ADR §Operation envelope) and the per-family check vocabulary for other targets ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). Canonicalization and deterministic naming make ops hash-stable (ADR 010, ADR 009, ADR 106).
+- Pre/post checks use `{ description, sql }` for SQL targets (this ADR §Operation envelope) and `{ description, source, filter, expect }` for MongoDB ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). Canonicalization and deterministic naming make ops hash-stable (ADR 010, ADR 009, ADR 106).
 
 ### No compilation at apply time
 
@@ -200,7 +209,6 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 - Draft: `edgeId` missing/stale
 - Attested: `edgeId` computed
-- Preflighted: proofs recorded after shadow/hosted run
 - Applied: contract signature updated; ledger entry written
 
 ### Commands (normative surface)
@@ -208,27 +216,21 @@ This section aligns lifecycle terminology and commands with the Migration System
 - Plan: `prisma-next migration plan [--from <hash> --to <hash>]` — produce attested edge from contracts
 - New: `prisma-next migration new [--from <hash> --to <hash>]` — scaffold empty edge (Draft)
 - Verify: `prisma-next migration verify <dir>` — recompute `edgeId` and check it against the manifest (Attested)
-- Preflight (shadow): `prisma-next preflight --mode=shadow --verify-edge` — verify then sandbox
-- Preflight (PPg): `prisma-next preflight bundle && prisma-next preflight submit` — hosted preflight with attested edge
 
 ### Helpful commands (synopsis)
 
 - `prisma-next migration plan [--from <hash> --to <hash>]` — diff contracts and write an attested edge
 - `prisma-next migration new [--from <hash> --to <hash>]` — scaffold empty edge (Draft)
 - `prisma-next migration verify <dir>` — recompute `edgeId` and check it against the manifest
-- `prisma-next preflight --mode=shadow --verify-edge` — verify then sandbox apply
-- `prisma-next preflight bundle` / `submit` — hosted preflight
 
 ### Policy knobs (CI/org)
 
-- Require `--verify-edge` in all preflight runs
-- Require PPg hosted preflight before promotion to staging/production
 - Enforce advisory locks and idempotency class constraints per adapter
 
 ### Notes and guardrails
 
 - Any edit to `ops`, checks, or referenced contracts changes `edgeId`; run `migration verify` to update deterministically
-- Preflight proofs should persist adapter profile, check outcomes, and timings; hosted runs enforce no-network/no-WASM constraints
+- Prisma ORM runs no migration in a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md))
 - Runner always halts if contract signature != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
 
 ## Integrity and validation
@@ -303,6 +305,7 @@ See ADR 102 for policy decisions on:
 - Notes may include human context but should not include PII by default
 
 ## Alternatives considered
+- **One vocabulary of named checks for all databases,** such as `tableExists`, `columnTypeIs` or `indexCovers`, each with a JSON schema for its parameters, and namespaced checks for extensions. No target used it. Each family writes checks in terms it already has: a SQL check is a statement that returns one boolean, `{ description, sql }`, and MongoDB reuses its filter expressions ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). The runner then needs no list of the checks it supports
 - **Pure file-order migrations with applied history in DB**: Simpler but loses determinism, is fragile under branching, and complicates squashing
 - **Embedding the full graph in each edge package**: Bloats artifacts and complicates edits, single ledger is simpler and auditable
 

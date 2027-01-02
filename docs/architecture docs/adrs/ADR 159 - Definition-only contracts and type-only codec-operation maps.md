@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Definition-only contracts and separate TypeMaps for lane typing"
+description: "A contract contains only definitions. It can be loaded and inspected without a database driver or extension, and holds no code. The TypeScript types of its values and operations stand beside it, in a type named `TypeMaps` in `contract.d.ts`, and never appear as data at run time. With a contract written in TypeScript, they are inferred. The `mappings` that the record describes were removed."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 159 - Definition-only contracts and separate TypeMaps for lane typing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ```mermaid
 sequenceDiagram

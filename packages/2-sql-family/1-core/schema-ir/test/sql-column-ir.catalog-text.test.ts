@@ -106,15 +106,40 @@ describe('a column whose type is named by its catalog text', () => {
     ]).toEqual([true, false]);
   });
 
-  it('differs from a contract column of any other data type', () => {
-    const contractInteger = new SqlColumnIR({
+  const contractInteger = (overrides: Partial<SqlColumnIRInput> = {}) =>
+    new SqlColumnIR({
       name: 'c',
       typeText: 'integer',
       nullable: false,
       storedType: int4,
       storedTypeParams: {},
+      ...overrides,
     });
-    expect(sqlColumnTypesEqual(expectedColumn('integer'), contractInteger)).toBe(false);
+
+  it('matches a contract column of another data type by the text the database would report for it, whichever side is asked', () => {
+    const integer = contractInteger({ expectedReportedText: 'integer' });
+    const integers = contractInteger({ expectedReportedText: 'integer', many: true });
+    expect({
+      sameText: expectedColumn('integer').isEqualTo(integer),
+      reversed: integer.isEqualTo(expectedColumn('integer')),
+      list: expectedColumn('integer[]').isEqualTo(integers),
+      renamed: expectedColumn('integer').isEqualTo(integer.withName('d')),
+      otherText: expectedColumn('int4').isEqualTo(integer),
+      withSchema: expectedColumn('app.integer').isEqualTo(integer),
+      listAgainstElement: expectedColumn('integer').isEqualTo(integers),
+    }).toEqual({
+      sameText: true,
+      reversed: true,
+      list: true,
+      renamed: true,
+      otherText: false,
+      withSchema: false,
+      listAgainstElement: false,
+    });
+  });
+
+  it('differs from a contract column of another data type whose reported text is not known', () => {
+    expect(sqlColumnTypesEqual(expectedColumn('integer'), contractInteger())).toBe(false);
   });
 
   it('still compares nullability', () => {

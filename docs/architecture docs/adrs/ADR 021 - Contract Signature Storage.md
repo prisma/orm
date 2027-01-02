@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract signature storage & verification modes"
+description: "Each database holds a contract signature: one row for each contract space, with the storage hash and profile hash of its contract. Only the migration runner and `prisma db sign` write it. No contract is stored in it, and the database's policies are in a table of their own. The SQL runtime reads it once and only warns if it differs. `prisma db verify` is the check that fails."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 021 — Contract signature storage & verification modes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted. [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md) makes these tables a contract space the target package carries. On PostgreSQL they are created and changed by that space's migrations, which every command that changes a database applies first, instead of by statements each runner issued on first use, and they are in the schema `prisma` ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md)). SQLite, MySQL and MariaDB follow it with tables of their own, `prisma_signatures`, `prisma_config` and `prisma_ledger`, and MongoDB with collections of those names. On PostgreSQL each contract space's signature is a row of `prisma.signatures`, and the database's policies ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)) are in a table of their own, `prisma.config`, as they are in `prisma_config` on SQLite, MySQL, MariaDB and MongoDB. [ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md) supersedes what this record says the runtime does when the signature cannot be read or decoded, and its strict-mode refusals: the runtime's check only warns.
 
@@ -119,7 +128,7 @@ The SQL runtime has one verification mode, `onFirstUse`, set by `verifyContractS
 
 ### Cross-environment examples
 - Dev DB on Hdev, app built against Hhead → the runtime warns, and `prisma db verify` fails and says to migrate the database from Hdev to Hhead
-- Prod DB on Hprod, CI planning Hprod → Hnew → preflight succeeds if path exists; release gates promotion on this status
+- Prod DB on Hprod, CI previewing Hprod → Hnew with `prisma db migrate --dry-run` → refuses when no path exists or a policy of the database forbids a migration on it; release gates promotion on this status
 
 ## Concurrency and locks
 - Contract signature updates are performed inside the transaction that applies an edge where possible

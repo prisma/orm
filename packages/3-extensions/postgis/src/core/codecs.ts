@@ -4,7 +4,7 @@
  * Mirrors the descriptor + class pattern used by other codec-shipping
  * packages (e.g. pgvector). Three artefacts:
  *
- * 1. `PostgisGeometryCodec` extends {@link CodecImpl} with the runtime
+ * 1. `PostgisGeometryCodec` extends {@link SyncCodecImpl} with the runtime
  *    encode/decode conversions. Wire formats:
  *    - encode: EWKT (`'SRID=4326;POINT(...)'`) — PostgreSQL parses
  *      this when cast to `::geometry`.
@@ -25,7 +25,6 @@
 import {
   type AnyCodecDescriptor,
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -36,6 +35,7 @@ import {
   CastExpr,
   type ExtractCodecTypes,
   type ProjectionExpr,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
@@ -80,7 +80,7 @@ function assertGeometry(value: unknown): asserts value is Geometry {
   }
 }
 
-export class PostgisGeometryCodec extends CodecImpl<
+export class PostgisGeometryCodec extends SyncCodecImpl<
   typeof POSTGIS_GEOMETRY_CODEC_ID,
   readonly ['equality'],
   string,
@@ -90,12 +90,12 @@ export class PostgisGeometryCodec extends CodecImpl<
     super(descriptor, postgisGeometry, params);
   }
 
-  async toWire(value: Geometry, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Geometry, _ctx: CodecCallContext): string {
     assertGeometry(value);
     return encodeEWKT(value);
   }
 
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Geometry> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Geometry {
     if (typeof wire !== 'string') {
       throw postgisError('RUNTIME.DECODE_FAILED', 'Geometry wire value must be a string', {
         meta: { codecId: POSTGIS_GEOMETRY_CODEC_ID },

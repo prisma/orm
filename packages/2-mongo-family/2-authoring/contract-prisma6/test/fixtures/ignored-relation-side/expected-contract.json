@@ -1,0 +1,476 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "KeySideOfMany": {
+      "namespace": "unbound",
+      "model": "KeySideOfMany"
+    },
+    "KeyManyThing": {
+      "namespace": "unbound",
+      "model": "KeyManyThing"
+    },
+    "ListSide": {
+      "namespace": "unbound",
+      "model": "ListSide"
+    },
+    "ListSideThing": {
+      "namespace": "unbound",
+      "model": "ListSideThing"
+    },
+    "KeySideOfOne": {
+      "namespace": "unbound",
+      "model": "KeySideOfOne"
+    },
+    "KeyOneThing": {
+      "namespace": "unbound",
+      "model": "KeyOneThing"
+    },
+    "OtherSideOfOne": {
+      "namespace": "unbound",
+      "model": "OtherSideOfOne"
+    },
+    "OtherSideThing": {
+      "namespace": "unbound",
+      "model": "OtherSideThing"
+    },
+    "Person": {
+      "namespace": "unbound",
+      "model": "Person"
+    },
+    "Letter": {
+      "namespace": "unbound",
+      "model": "Letter"
+    },
+    "Employee": {
+      "namespace": "unbound",
+      "model": "Employee"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "KeySideOfMany": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "KeySideOfMany",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "KeyManyThing": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "ownerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "KeyManyThing",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "ownerId": {
+                  "field": "ownerId"
+                }
+              }
+            }
+          },
+          "ListSide": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "ListSide",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "ListSideThing": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "ownerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "owner": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "ListSide"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "ListSideThing",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "ownerId": {
+                  "field": "ownerId"
+                }
+              }
+            }
+          },
+          "KeySideOfOne": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "KeySideOfOne",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "KeyOneThing": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "ownerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "KeyOneThing",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "ownerId": {
+                  "field": "ownerId"
+                }
+              }
+            }
+          },
+          "OtherSideOfOne": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "OtherSideOfOne",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "OtherSideThing": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "ownerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "owner": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "OtherSideOfOne"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["ownerId"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "OtherSideThing",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "ownerId": {
+                  "field": "ownerId"
+                }
+              }
+            }
+          },
+          "Person": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "received": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Letter"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["readerId"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Person",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Letter": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "authorId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              },
+              "readerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "reader": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Person"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["readerId"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Letter",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "authorId": {
+                  "field": "authorId"
+                },
+                "readerId": {
+                  "field": "readerId"
+                }
+              }
+            }
+          },
+          "Employee": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "managerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Employee",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "managerId": {
+                  "field": "managerId"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "afe7ef42331be7ddf68ad24bf44c3f1dfdc67fab66895f03f615748e12f9de55",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "KeySideOfMany": {
+              "kind": "mongo-collection"
+            },
+            "KeyManyThing": {
+              "kind": "mongo-collection"
+            },
+            "ListSide": {
+              "kind": "mongo-collection"
+            },
+            "ListSideThing": {
+              "kind": "mongo-collection"
+            },
+            "KeySideOfOne": {
+              "kind": "mongo-collection"
+            },
+            "KeyOneThing": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "KeyOneThing_ownerId_key",
+                  "keys": [
+                    {
+                      "field": "ownerId",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            },
+            "OtherSideOfOne": {
+              "kind": "mongo-collection"
+            },
+            "OtherSideThing": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "OtherSideThing_ownerId_key",
+                  "keys": [
+                    {
+                      "field": "ownerId",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            },
+            "Person": {
+              "kind": "mongo-collection"
+            },
+            "Letter": {
+              "kind": "mongo-collection"
+            },
+            "Employee": {
+              "kind": "mongo-collection"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -190,8 +190,8 @@ describe('the advice for a type change whose cast failed', () => {
       dbUpdateError({ ...runnerFailed, conflicts: undefined }, FROM_PROJECT).fix,
       migrateError(runnerFailed, FROM_PROJECT).fix,
     ]).toEqual([
-      'Resolve the cause the failure names, then re-run `{bin} db update`.',
-      'Resolve the cause the failure names, then run `{bin} db migrate`.',
+      'Do what the message says, or fix what it names, then re-run `{bin} db update`.',
+      'Do what the message says, or fix what it names, then run `{bin} db migrate`.',
     ]);
   });
 
@@ -201,22 +201,22 @@ describe('the advice for a type change whose cast failed', () => {
       dbUpdateError({ ...runnerFailed, conflicts: undefined }, invocation).fix,
       migrateError(runnerFailed, invocation).fix,
     ]).toEqual([
-      'Resolve the cause the failure names, then re-run `{bin} db update --config app/prisma.config.ts --db <url>`.',
-      'Resolve the cause the failure names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
+      'Do what the message says, or fix what it names, then re-run `{bin} db update --config app/prisma.config.ts --db <url>`.',
+      'Do what the message says, or fix what it names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
     ]);
   });
 
   it('re-runs db update as the user typed it in the general advice', () => {
     const invocation = { ...FROM_PROJECT, rerunArgs: ['--to', 'production'] };
     expect(dbUpdateError({ ...runnerFailed, conflicts: undefined }, invocation).fix).toBe(
-      'Resolve the cause the failure names, then re-run `{bin} db update --to production`.',
+      'Do what the message says, or fix what it names, then re-run `{bin} db update --to production`.',
     );
   });
 
   it('re-runs db migrate as the user typed it in the general advice', () => {
     const invocation = { ...FROM_PROJECT, rerunArgs: ['--to', 'production'] };
     expect(migrateError(runnerFailed, invocation).fix).toBe(
-      'Resolve the cause the failure names, then run `{bin} db migrate --to production`.',
+      'Do what the message says, or fix what it names, then run `{bin} db migrate --to production`.',
     );
   });
 });
@@ -238,7 +238,7 @@ describe('the advice for a failed migration an extension ships', () => {
 
     expect(error.fix).not.toContain('migration plan --');
     expect(error.nextActions?.map(({ label }) => label)).toEqual([
-      'Resolve the cause the failure names, then run `{bin} db migrate`',
+      'Do what the message says, or fix what it names, then run `{bin} db migrate`',
       'The failed migration belongs to extension space "pgvector", whose migrations come with the extension and `migration plan` does not plan, so do not edit or plan it again; ask the extension\'s author for a version whose migrations apply to this database',
     ]);
   });

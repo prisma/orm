@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 9,
+    "message": "Invalid block entry. Write one name on a line in an enum, and `name = value` in another block. If the line belongs to a later block, close the block above it with `}`."
+  },
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "Invalid block entry. Write one name on a line in an enum, and `name = value` in another block. If the line belongs to a later block, close the block above it with `}`."
+  }
+]

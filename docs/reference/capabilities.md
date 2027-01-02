@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Capabilities Reference"
+description: "Which capabilities are there, which version of each database provides them, how does a contract list them, and where is each one checked? Has the tables for PostgreSQL, MySQL, MariaDB and SQLite, what an empty list means, how to rewrite the contract of a release candidate, and which capabilities decide how the ORM client loads related records."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # Capabilities Reference
+
+> **This page isn't binding.** It belongs to [Data contract](../design/subjects/data-contract.md), where you find what has been decided. <!-- recall -->
 
 A capability is a fact that a database version or a connection provides, and that a contract requires, such as `RETURNING` or interactive transactions. On PostgreSQL, MySQL, MariaDB and SQLite the author lists the capabilities the contract requires as keys, such as `db.returning`; a MongoDB contract lists none. `contract.json` stores them in `requiredCapabilities`, as the list of keys, sorted and without duplicates:
 
@@ -277,4 +286,3 @@ The extension descriptor has no field for capabilities. An extension's operation
 ## References
 
 - [ADR 335: A contract lists the capabilities it requires](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
-- [Capability gating](../architecture%20docs/patterns/capability-gating.md)

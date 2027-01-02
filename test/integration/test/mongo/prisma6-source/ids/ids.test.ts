@@ -24,7 +24,7 @@ function withPrisma6Documents(
   });
 }
 
-describe('a Prisma 6 schema with ids of every type, optional generated fields and Unsupported fields', () => {
+describe('a Prisma 6 schema with ids of several types, optional generated fields and Unsupported fields', () => {
   it(
     'the client reads each id the Prisma 6 client stored, and finds a document by it',
     () =>

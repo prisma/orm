@@ -60,6 +60,23 @@ describe('tsquery', () => {
     expect(ast.self).toEqual(ParamRef.of("'zebra':*", { codec: { codecId: 'pg/text@1' } }));
   });
 
+  it('keeps a backslash JavaScript would drop, and reads the escapes it knows', () => {
+    expect(assembled(tsquery`foo\:bar & ${'zebra'}:* & \'it\u0041\' & a\\b`)).toBe(
+      "foo\\:bar & 'zebra':* & 'itA' & a\\b",
+    );
+  });
+
+  it('keeps the text of a strings array built without raw, and rejects a part it lacks', () => {
+    const strings = (...parts: (string | undefined)[]) => parts as unknown as TemplateStringsArray;
+
+    expect(assembled(tsquery(strings('foo\\:bar & ', ':*'), 'zebra'))).toBe(
+      "foo\\:bar & 'zebra':*",
+    );
+    expect(() => tsquery(strings(undefined))).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }),
+    );
+  });
+
   it('rejects a literal part JavaScript could not read, rather than dropping it', () => {
     expect(() => tsquery`\unicode & ${'zebra'}:*`).toThrow(
       expect.objectContaining({

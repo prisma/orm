@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "MongoDB migration operation model: data-driven commands and checks"
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 188 — MongoDB migration operation model: data-driven commands and checks
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Update — 2026-10:** document rewrites the planner writes for `--rename` and `--delete` statements are classed by their effect, not as `data`. See § DML operations and unified check shape.
 
@@ -12,7 +21,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically.
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks).
 
 Here is what the operation looks like:
 
@@ -53,7 +62,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation. It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation; only a check on `listIndexes` gets [a reading of its own](#checks). It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
 
 ## Decision
 
@@ -122,6 +131,28 @@ interface MongoMigrationCheck {
 
 This gives checks the same expressive power as MongoDB query filters, without inventing a separate vocabulary.
 
+Conditions on an index's `collation` are not read literally. An index created without a collation gets its collection's default collation, and `listIndexes` reports that collation for it. For an index with the `simple` collation it reports none. For example, a `createIndex` without a collation has this condition in its postcheck:
+
+```ts
+MongoExistsExpr.notExists('collation')
+```
+
+In a collection with a default collation, MongoDB reports one for the new index, so read literally the condition would fail after a correct create. The runner answers it by what the index means. When the answer depends on it, the runner reads the collection's default collation from `listCollections`:
+
+| Collection's default collation | Collation reported for the index | `collation` exists | `collation.locale` is `simple` |
+| --- | --- | --- | --- |
+| Not set | None | No | Yes |
+| Not set | Set | Yes | No |
+| Set | The collection's | No | No |
+| Set | None | Yes | Yes |
+| Set | Another one | Yes | No |
+
+Every other comparison, such as `collation.locale` with `'en'` or `collation.strength` with `2`, uses what MongoDB reports. `exists` on `collation.locale` holds when MongoDB reports a collation, and also for a `simple` index in a collection with a default collation, the fourth row.
+
+The rule is in the runner and not in the stored check, so it also holds for hand-written migrations and for those written before the rule existed. The alternative was to write the collection's collation into each `createIndex`, which would not have helped either of these. It also changes what an older migration does in one case: a `dropIndex` whose options name no collation used to accept a `simple` index in a collection with a default collation, and now stops with `MIGRATION.PRECHECK_FAILED`. A `dropIndex` without options checks only the name and the keys, so nothing changes for it.
+
+`db verify`, and the planner when it starts from a database, read an index's collation the same way ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#schemas-read-from-a-database)).
+
 ### A validator change can check the documents
 
 A validator change is a `collMod`. Left alone, MongoDB applies it over documents that no longer fit, and each of them then fails its next update. So a validator change can check the documents first, with the option `checkDocuments: true`. On `setValidation` it sits in the options, beside `validationLevel` and `validationAction`: `setValidation(collection, schema, { checkDocuments: true })`. `collMod(collection, options, meta)` passes its second argument to MongoDB's `collMod` command unchanged, so the option sits in the third, the meta, beside `id` and `label`: `collMod(collection, { validator }, { checkDocuments: true })`. A `collMod` whose options set no validator has nothing to check the documents against, so `checkDocuments: true` on it is refused with `MIGRATION.INVALID_OPERATION_ENTRY` when the operation is built. The option adds a precheck that aggregates over the collection:
@@ -163,7 +194,7 @@ interface MongoDmlCheck {
 }
 ```
 
-`MongoDmlCheck` is a subset of `MongoMigrationCheck`: its `source` is only a `MongoQueryPlan` (an aggregation or raw command), while a DDL check's source is an inspection command or a `MongoQueryPlan`. So every DML check is also a valid DDL check, but not the other way round. Both use `MongoFilterExpr` for `filter` and `'exists' | 'notExists'` for `expect`. Both are evaluated by the same `FilterEvaluator` path in the runner — run the source query, apply the filter client-side, check against the expectation.
+`MongoDmlCheck` is a subset of `MongoMigrationCheck`: its `source` is only a `MongoQueryPlan` (an aggregation or raw command), while a DDL check's source is an inspection command or a `MongoQueryPlan`. So every DML check is also a valid DDL check, but not the other way round. Both use `MongoFilterExpr` for `filter` and `'exists' | 'notExists'` for `expect`. Both are evaluated the same way in the runner — run the source query, apply the filter client-side with `FilterEvaluator`, check against the expectation. Only a check on `listIndexes` goes through `IndexFilterEvaluator`, which adds the rule for collations [above](#checks).
 
 The two sources need different executors: an inspection command dispatches through `MongoInspectionCommandVisitor`, and a `MongoQueryPlan` through `MongoAdapter.lower()` → `MongoDriver.execute()`. The runner tells them apart with `isInspectionCheckSource`, by the inspection command's `kind` (`listIndexes` or `listCollections`); a `MongoQueryPlan` has no `kind`. The serializer reads a check's source the same way: a source with a `kind` is an inspection command, and its deserializer refuses a kind it does not know. A DML check needs no test, since its source is always a `MongoQueryPlan`. The types are kept concrete rather than collapsed into a generic `MigrationCheck<TSource>`, so that a DML operation's type says its checks never use an inspection command.
 
@@ -243,7 +274,7 @@ The planner refuses a plan in which one operation writes a field, key or value t
 
 The planner orders a plan's operations by kind, not by collection: collection renames, collection creates, index drops, document rewrites, index creates, validator changes, option changes, collection drops. The order stands in for dependencies the plan does not model. Within one collection it holds them: the collection exists before it is written, the rewrites run under the old validator, and the validator change then checks every document. A write skips validation only when a later operation in the same plan replaces the validator it skips, as the rewrites do.
 
-A hand-written move of one model's documents to another collection, which the refusals of a shared collection describe, is a `dataTransform` whose `run` copies with `rawAggregate(from, [{ $match }, …, { $merge: { into: to } }])`, followed by `deleteDocuments`. A `$merge` stage cannot write into a time-series collection, and an `$out` stage replaces everything the collection holds, so a move into a time-series collection copies with `rawAggregate(to, [{ $unionWith: { coll: from, pipeline: [{ $match }, …] } }, …, { $out: to }])`: it reads what the target holds, adds the moved documents, and writes them all back, with one `$unionWith` stage and one `deleteDocuments` for each group of models. An aggregate on a time-series collection reads every collection with that collection's collation, `$unionWith` sources included, and cannot be given another. So each of those `deleteDocuments` calls gives the time-series collection's collation, `{ locale: 'simple' }` when it has none, and the delete and its postcheck then select the documents the copy took, whatever collation the source has. `deleteDocuments` takes `collation` beside `collection` and `filter`, and `ops.json` stores it on the delete and on its postcheck's aggregate only when it is given. A `$merge` copy reads its source with the source's own collation, as a delete without one does. A rename of a collection into a time-series one copies the whole source with `{ $unionWith: from }` and then drops it. It depends on four things: it comes after the operation that brings the target into being (its `createCollection`, or the `renameCollection` of another collection to its name), and after the rename of the source when the plan renames it; it comes before every other operation on the source, whose rewrites change the documents it reads; it comes before the target's validator change, which checks the moved documents; and it comes before the target's rewrites. A rewrite of another model's documents must not reach the moved documents, and the rewrite check refuses one that would, since every rewrite, field renames included, counts the models the destination stores in the collection. A rewrite of the moving model's own documents in the target must reach them, and does. Each moving model gets its own copy when the stored names or discriminator value its documents need differ from the others'. The copy skips validation when the target has a validator when it runs and the plan replaces or removes it later. A move has no checks, so it runs again on every apply: documents of the moving model written to the source after a stop are copied without validation on the re-run, after a validator change that already ran, and a moving document with the same `_id` as one in the target is merged into it. The copy and the delete are two operations with no transaction, so the delete also removes a document of the moving model written to the source between them, which was not copied. The route says both: stop writes to the source until the apply succeeds, re-runs included, and check first that no `_id` is in both collections. The time-series form has its own re-run precautions. Its `$out` replaces the target only when the whole pipeline succeeds, and a time-series collection does not enforce a unique `_id`, so a re-run after the copy and before the delete or the drop has finished adds the documents still in the source a second time, and a delete by `_id` in the target can remove a document it already held. So the route says to finish the delete or the drop by hand before running again, and not to delete from the target instead. MongoDB keeps running an `$out` after its connection drops, so before the user counts the target to tell whether an interrupted copy finished, the runner says to check that it has ended.
+A hand-written move of one model's documents to another collection, which the refusals of a shared collection describe, is a `dataTransform` whose `run` copies with `rawAggregate(from, [{ $match }, …, { $merge: { into: to } }])`, followed by `deleteDocuments`. A `$merge` stage cannot write into a time-series collection, and an `$out` stage replaces everything the collection holds, so a move into a time-series collection copies with `rawAggregate(to, [{ $unionWith: { coll: from, pipeline: [{ $match }, …] } }, …, { $out: to }])`: it reads what the target holds, adds the moved documents, and writes them all back, with one `$unionWith` stage and one `deleteDocuments` for each group of models. An aggregate on a time-series collection reads every collection with that collection's collation, `$unionWith` sources included, and cannot be given another. So each of those `deleteDocuments` calls gives the time-series collection's collation, `{ locale: 'simple' }` when it has none, and the delete and its postcheck then select the documents the copy took, whatever collation the source has. `deleteDocuments` takes `collation` beside `collection` and `filter`, and `ops.json` stores it on the delete and on its postcheck's aggregate only when it is given. A `$merge` copy reads its source with the source's own collation, as a delete without one does. A rename of a collection into a time-series one copies the whole source with `{ $unionWith: from }` and then drops it. It depends on four things: it comes after the operation that brings the target into being (its `createCollection`, or the `renameCollection` of another collection to its name), and after the rename of the source when the plan renames it; it comes before every other operation on the source, whose rewrites change the documents it reads; it comes before the target's validator change, which checks the moved documents; and it comes before the target's rewrites. A rewrite of another model's documents must not reach the moved documents, and the rewrite check refuses one that would, since every rewrite, field renames included, counts the models the destination stores in the collection. A rewrite of the moving model's own documents in the target must reach them, and does. Each moving model gets its own copy when the stored names or discriminator value its documents need differ from the others'. The copy skips validation when the target has a validator when it runs and the plan replaces or removes it later. A move has no checks, so it runs again on every apply: documents of the moving model written to the source after a stop are copied without validation on the re-run, after a validator change that already ran, and a moving document with the same `_id` as one in the target is merged into it. The copy and the delete are two operations with no transaction, so the delete also removes a document of the moving model written to the source between them, which was not copied. The route says both: stop writes to the source until the apply succeeds, re-runs included, and check first that no `_id` is in both collections. The time-series form has its own re-run precautions. Its `$out` replaces the target only when the whole pipeline succeeds, and a time-series collection does not enforce a unique `_id`, so a re-run after the copy and before the delete or the drop has finished adds the documents still in the source a second time, and a delete by `_id` in the target can remove a document it already held. So the route says to finish the delete or the drop by hand before running again, and not to delete from the target instead. MongoDB can keep running an `$out` after its connection drops, so before the user counts the target to tell whether an interrupted copy finished, the runner says to check that it has ended.
 
 #### DML execution
 
@@ -255,7 +286,7 @@ Both DDL and DML operations are specializations of the generic three-phase migra
 
 ## Serialization
 
-Because all AST nodes are frozen plain-property objects, `JSON.stringify` produces the persisted format directly. For example, the precheck from the grounding example serializes as:
+Because all AST nodes are frozen plain-property objects, `JSON.stringify` produces the persisted format directly, except for the [BSON values](#bson-values) in their documents. For example, the precheck from the grounding example serializes as:
 
 ```json
 {
@@ -268,13 +299,32 @@ Because all AST nodes are frozen plain-property objects, `JSON.stringify` produc
 
 The execute and postcheck phases follow the same pattern — each AST node serializes to a `kind`-discriminated JSON object.
 
-On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. The rehydrated objects are indistinguishable from the originals — a `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
+On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations as with planner-produced ones, apart from the BSON values in their documents, which only a rehydrated operation holds as they are.
+
+### BSON values
+
+The documents in an operation can hold BSON values, in a query of the typed query builder only in its field filters and literals. JSON has no date, no ObjectId and no 64-bit integer. So a value that JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
+
+```json
+{
+  "id": "data_transform.close-old-orders",
+  "valueFormat": "extendedJson",
+  "run": [{ "command": { "kind": "rawUpdateMany", "filter": { "at": { "$lt": { "$date": "2020-01-01T00:00:00Z" } } }, "...": "..." } }],
+  "...": "..."
+}
+```
+
+- **Without `valueFormat`, a document goes to MongoDB as it is,** also one with a `$date` key. MongoDB would store that as a subdocument, so a release that does not know Extended JSON has to be stopped, and the field does that: a reader refuses a field it does not know.
+- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
+- **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. (In an operation that has `valueFormat` already, Extended JSON is taken for a stored value, and refused only if it is not in the one form.) For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
+
+This form becomes final when MongoDB is Generally Available ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md#what-only-a-family-or-target-below-ga-writes)).
 
 ## Composability
 
 Because operations are composed from a small set of serializable primitives, anything that can assemble those primitives can produce a valid operation. The planner does this automatically by diffing contracts. But the same primitives are available to other producers:
 
-- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it, without any special handling.
+- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it. If it holds a BSON value that JSON cannot hold, the user passes it to `encodeBsonValues` first.
 - **Extension packs** — a target-specific extension could contribute new command kinds (e.g. `CreateSearchIndexCommand`). As long as the command executor and deserializer handle the new `kind`, existing operations continue to work.
 
 ## Alternatives considered
@@ -292,7 +342,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 We could have invented check-specific types: `{ kind: 'indexExists', collection: 'users', keys: { email: 1 } }`. We chose `MongoFilterExpr` instead because:
 
-- **Already exists.** The filter expression AST is fully defined, tested, and serializable.
+- **Already exists.** A shared vocabulary for all databases (`tableExists`, `indexCovers`, …) was designed too, and no target used it. The filter expression AST is fully defined, tested, and serializable.
 - **Familiar.** The same expressions appear in MongoDB queries (`$match`, `find()`).
 - **Expressive.** `$eq`, `$gt`, `$in`, `$and`, `$or`, `$not`, `$exists` — far richer than any purpose-built vocabulary we would realistically build.
 
@@ -301,3 +351,9 @@ The trade-off is a client-side filter evaluator, which is straightforward and al
 ### Embedding display strings in the plan
 
 We could add a `displayCommands: string[]` field to each operation, populated by the planner. This would couple plan data to CLI presentation and bloat the persisted format. Instead, the CLI uses a visitor-based formatter that produces display strings from the live DDL command objects after rehydration.
+
+### Another stored form for BSON values
+
+- **Canonical Extended JSON for every value, numbers too,** as a `Bson` value in `contract.json` has it. Every number would become `{ "$numberInt": "1" }`, which is hard to review, and every existing `migration.ts` with a number in a document would write another hash when it is run again.
+- **Relaxed Extended JSON as MongoDB defines it.** It writes a `Long` as a plain number, so the type is lost.
+- **No field that marks it, and a guess from the keys.** A migration stored without the field can hold a document with a `$date` key that MongoDB is to store as it is.

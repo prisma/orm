@@ -281,7 +281,7 @@ describe('the advice for rows a required field has no value for', () => {
       ).fix,
     ]).toEqual([
       'The backfill step of field "Item.note" left those rows without a value. Make its run fill every row in the migration.ts of the failed migration; then run that file with node; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
-      'Resolve the cause the failure names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
+      'Do what the message says, or fix what it names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts --db <url>`.',
     ]);
   });

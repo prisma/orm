@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Storage-only migration identity"
+description: "The hash that identifies a migration covers its operations, the storage hashes of its start and end contracts, the data changes it provides (invariants) and its creation time. The full contracts and the format version are left out. So a contract change that doesn't touch storage, such as a new documentation comment, leaves existing migrations valid."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 199 — Storage-only migration identity
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Revised:** 2026-04-30 — `kind` removed; `from` is now nullable (TML-2270).
 **Revised:** 2026-05-14 — vestigial `authorship` and `signature` fields removed from `MigrationMetadata` (TML-2458); `strippedMeta` description and example updated to match.

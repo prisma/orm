@@ -1,0 +1,191 @@
+[
+  {
+    "id": "validator.folders.update",
+    "label": "Update validator on folders (added: note)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "collection folders exists",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "folders"
+        },
+        "expect": "exists",
+        "object": "collection \"folders\""
+      },
+      {
+        "description": "every document in folders fits the new validator",
+        "source": {
+          "collection": "folders",
+          "command": {
+            "kind": "rawAggregate",
+            "collection": "folders",
+            "pipeline": [
+              {
+                "$match": {
+                  "$nor": [
+                    {
+                      "$jsonSchema": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "_id": {
+                            "bsonType": "objectId"
+                          },
+                          "files": {
+                            "bsonType": "array",
+                            "items": {
+                              "bsonType": "object"
+                            }
+                          },
+                          "name": {
+                            "bsonType": "string"
+                          },
+                          "note": {
+                            "bsonType": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "_id",
+                          "name"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$limit": 1
+              }
+            ]
+          },
+          "meta": {
+            "target": "mongo",
+            "storageHash": "",
+            "lane": "mongo-raw"
+          }
+        },
+        "filter": {
+          "kind": "exists",
+          "field": "_id",
+          "exists": true
+        },
+        "expect": "notExists"
+      }
+    ],
+    "execute": [
+      {
+        "description": "modify folders",
+        "command": {
+          "kind": "collMod",
+          "collection": "folders",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "objectId"
+                },
+                "files": {
+                  "bsonType": "array",
+                  "items": {
+                    "bsonType": "object"
+                  }
+                },
+                "name": {
+                  "bsonType": "string"
+                },
+                "note": {
+                  "bsonType": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "_id",
+                "name"
+              ]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "validator applied on folders",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "folders"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator.$jsonSchema",
+              "op": "$eq",
+              "value": {
+                "additionalProperties": false,
+                "bsonType": "object",
+                "properties": {
+                  "_id": {
+                    "bsonType": "objectId"
+                  },
+                  "files": {
+                    "bsonType": "array",
+                    "items": {
+                      "bsonType": "object"
+                    }
+                  },
+                  "name": {
+                    "bsonType": "string"
+                  },
+                  "note": {
+                    "bsonType": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "_id",
+                  "name"
+                ]
+              }
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]
