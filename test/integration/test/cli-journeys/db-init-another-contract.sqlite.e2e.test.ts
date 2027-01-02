@@ -16,12 +16,12 @@ import {
   runContractEmit,
   runDbInit,
   runDbSign,
-  runDbUpdate,
   runMigrate,
   runMigrationPlan,
   sqlitePslConfigFixture,
   timeouts,
 } from '../utils/journey-test-helpers';
+import { refusedDropAdvice } from '../utils/undeclared-storage-advice';
 
 interface Project extends JourneyContext {
   readonly dbPath: string;
@@ -94,7 +94,7 @@ withTempDir(({ createTempDir }) => {
         added: 'Create table people',
         left: 'SELECT (SELECT count(*) FROM "people") AS "new", (SELECT name FROM "user") AS "old"',
         empty: 0,
-        drop: '--delete user',
+        drop: 'user',
       },
       {
         renamed: 'optional column',
@@ -102,7 +102,7 @@ withTempDir(({ createTempDir }) => {
         added: 'Add column full_name on user',
         left: 'SELECT full_name AS "new", name AS "old" FROM "user"',
         empty: null,
-        drop: '--delete user.name',
+        drop: 'user.name',
       },
     ])(
       'warns that the data of a renamed $renamed stays under the old name',
@@ -121,8 +121,7 @@ withTempDir(({ createTempDir }) => {
         expect(engineDiagnosticCodes(run)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
         expect(query(ctx, left)).toEqual([{ new: empty, old: 'Ada' }]);
 
-        const update = await runDbUpdate(ctx, ['--no-interactive']);
-        expect(update.stderr).toContain(drop);
+        await refusedDropAdvice(ctx, [drop]);
 
         const again = expectPassed(await runDbInit(ctx, ['--json']), 'the same contract again');
         expect(engineDiagnosticCodes(again)).toEqual([]);

@@ -1104,7 +1104,7 @@ Applying migration plan and verifying schema...
 **Behavior Notes:**
 
 - If the database already has a signature that matches the destination contract, `db init` succeeds as a noop (0 operations planned/executed).
-- If the database's signature names a different contract, `db init` goes on and warns with `CONTRACT.SIGNATURE_MISMATCH`, because it is for a database's first contract: for a changed one, use `db update` or a migration. From Prisma 9 on, it refuses such a database. Until then, it plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations, warns too, and does not offer to apply them. It applies only additive operations, so a difference that needs something changed or removed fails planning, and the advice points to `db update` or a migration.
+- If the database's signature names a different contract, `db init` goes on and warns with `CONTRACT.SIGNATURE_MISMATCH`, because it is for a database's first contract: for a changed one, use `db update` or a migration. From Prisma 9 on, it refuses such a database. Until then, it plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations, warns too, and does not offer to apply them. It applies only additive operations, so a difference that needs something changed or removed fails planning, and the advice points to `db update` or a migration. `db update` also drops what no contract declares, so the advice names `db update --dry-run` first.
 - `db init` needs `reconcile` in the database's change policy, as `db update` and `db sign` do. On a database whose change policy permits only migrations it fails with `MIGRATION.CHANGE_POLICY_FORBIDS` before it plans anything, in `--dry-run` mode too. A database that records no policies takes the defaults, which permit it.
 
 ### `prisma db update`
@@ -1153,7 +1153,7 @@ The statements the plan applied are listed under `Statements applied` after the 
 
 Answering the questions:
 
-- Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it.
+- Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it. If `db update` would drop data that no model of a known origin contract stores, it first says what this can be and [how to keep it](../../../../docs/reference/error-reference.md#keep-what-no-contract-declares).
 - In a terminal it asks each question in turn; a typed rename is planned again, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`.
 - A `--delete` or `--allow` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is applied. `--confirm` no longer consents to anything here.
 

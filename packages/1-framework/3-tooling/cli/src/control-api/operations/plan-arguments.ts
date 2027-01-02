@@ -20,7 +20,11 @@ import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
-import { type MigrationsToTarget, migrationsToTarget } from './graph-queries';
+import {
+  type MigrationsToTarget,
+  migrationsToTarget,
+  unappliedMigrationNamesTo,
+} from './graph-queries';
 import type { FromResolution } from './plan-resolution';
 
 /**
@@ -427,6 +431,35 @@ export function migrationPlanForDatabase(
       target === undefined ? undefined : migrationsToTarget(space, signature, target),
     ),
   };
+}
+
+/**
+ * The directory names of the migrations on disk that the database still has to apply on its way to `end`. If migrations on disk already reach `end`, they are the ones on that path. If a new migration has to be planned, they are the ones that lead to the contract it starts from, or to each contract it can start from when the user has to choose one.
+ */
+export function unappliedMigrationNamesOnTheWay(
+  space: PlanSpace,
+  signature: ContractSignatureRecordLike | null | undefined,
+  end: PlanEnd,
+  plan: MigrationPlanArguments,
+): readonly string[] {
+  if (plan.migrationsToTarget?.kind === 'on-disk') {
+    const target = planEndContract(space, end);
+    return target === undefined ? [] : unappliedMigrationNamesTo(space.graph, signature, target);
+  }
+  if (plan.startsAfterUnapplied !== true) return [];
+  const starts =
+    plan.from.kind === 'reference'
+      ? [plan.from.reference]
+      : plan.from.kind === 'ambiguous'
+        ? plan.from.candidates
+        : [];
+  return [
+    ...new Set(
+      starts.flatMap((hash) =>
+        unappliedMigrationNamesTo(space.graph, signature, { hash, invariants: [] }),
+      ),
+    ),
+  ];
 }
 
 /** The contract `end` names, with the invariants a ref requires; undefined when it is not known. */

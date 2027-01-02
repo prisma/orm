@@ -457,6 +457,10 @@ function migrateRowsFailingCheckAdvice(
   ];
 }
 
+/** The warning that goes with each advice of `db init` to run `db update`: `db init` leaves alone what no contract declares and does not report it, so the user may not know that it is there. */
+export const DB_UPDATE_DROPS_UNDECLARED =
+  'db update also drops what no contract declares, even if another program uses it, and does not always ask first';
+
 /**
  * The way out of rows without a value for `db init`: a migration plan needs an origin contract,
  * which a database that `db init` never initialized does not have.
@@ -469,7 +473,7 @@ export function dbInitRowsWithoutValueAdvice(
   const subject = field === undefined ? 'it' : `field "${field}"`;
   return [
     editFileAction(
-      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update', invocation.rerunArgs ?? []))}, which says how to give the rows a value`,
+      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update', [...(invocation.rerunArgs ?? []), '--dry-run']))} and check that it drops nothing you need, because ${DB_UPDATE_DROPS_UNDECLARED}; then run ${quoted(cliCommand(invocation, 'db update', invocation.rerunArgs ?? []))}, which says how to give the rows a value`,
     ),
   ];
 }
