@@ -2077,7 +2077,8 @@ function leaveOutRelationsThatNeverMatch(
               {
                 local,
                 target: targetName,
-                optional: localField.nullable,
+                localOptional: localField.nullable,
+                targetOptional: targetField.nullable,
                 mismatch: joinTypeMismatchOf(localField, targetField, lookups),
               },
             ];
@@ -2094,6 +2095,7 @@ function leaveOutRelationsThatNeverMatch(
           isDeepStrictEqual(candidate.on, { localFields: targetFields, targetFields: localFields })
         );
       });
+      const opposite = oppositeField(target.located.symbol, modelName, symbol);
       build.relations.delete(fieldName);
       for (const [backField] of backRelations) target.relations.delete(backField);
       leftOut.push({
@@ -2107,6 +2109,8 @@ function leaveOutRelationsThatNeverMatch(
           field: backField,
           list: cardinality === '1:N',
         })),
+        ignoredInPrisma6:
+          backRelations.length === 0 && opposite !== undefined && isIgnored(opposite),
         sourceId: build.located.sourceId,
         span: symbol.span,
       });

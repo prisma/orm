@@ -305,8 +305,8 @@ model Tag {
 Post: {
   relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }) },
   indexes: [index({ tagIDs: 1 })],
-}
-Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } }
+},
+Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } },
 ```
 
 - **Prefer one list.** Put it on the side whose list stays short, because a document is limited to 16 MB and is read whole. With one list nothing can disagree. Both `Post.include('tags')` and `Tag.include('posts')` work.

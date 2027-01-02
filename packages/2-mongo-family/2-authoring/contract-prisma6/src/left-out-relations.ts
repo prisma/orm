@@ -6,7 +6,8 @@ import { relationsWarning } from './warnings';
 interface JoinedFieldPair {
   readonly local: string;
   readonly target: string;
-  readonly optional: boolean;
+  readonly localOptional: boolean;
+  readonly targetOptional: boolean;
   readonly mismatch: JoinTypeMismatch | undefined;
 }
 
@@ -20,12 +21,15 @@ export interface LeftOutRelation {
   readonly fieldPairs: readonly JoinedFieldPair[];
   /** The relation fields on the target model that point back to this one. The contract leaves them out too. */
   readonly backRelations: readonly { readonly field: string; readonly list: boolean }[];
+  /** Whether the other side is marked `@ignore`. The Prisma 6 client then has neither side, so nothing is lost. */
+  readonly ignoredInPrisma6: boolean;
   readonly sourceId: string;
   readonly span: PslSpan;
 }
 
-const RESERVED_WORDS: ReadonlySet<string> = new Set(
-  'await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield'.split(
+/** The names a variable in a query cannot have: the words JavaScript reserves, and `db`, the client. */
+const RESERVED_NAMES: ReadonlySet<string> = new Set(
+  'arguments await break case catch class const continue db debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield'.split(
     ' ',
   ),
 );
@@ -38,7 +42,7 @@ function rootAccessor(collection: string): string {
 
 function variableOf(model: string): string {
   const name = `${model.charAt(0).toLowerCase()}${model.slice(1)}`;
-  return RESERVED_WORDS.has(name) ? `${name}Document` : name;
+  return RESERVED_NAMES.has(name) ? `${name}Document` : name;
 }
 
 /** The JavaScript expression, for the query shown in the warning, that converts the value of `valueCode` to the type of the field it is compared with. Prisma 8 reads bytes as a `Uint8Array` and an ObjectId as hexadecimal text, so text and an ObjectId need no conversion. */
@@ -70,6 +74,10 @@ function filterFor(
   return `{ ${conditions.join(', ')} }`;
 }
 
+function nullCheck(fields: readonly string[]): string {
+  return fields.length === 0 ? '' : `, after a check that ${fields.join(' and ')} is not null`;
+}
+
 function linesOf(relation: LeftOutRelation): string[] {
   const { model, field, targetModel, fieldPairs, backRelations } = relation;
   const types = fieldPairs.flatMap(({ local, target, mismatch }) =>
@@ -80,21 +88,23 @@ function linesOf(relation: LeftOutRelation): string[] {
         ],
   );
   const holder = variableOf(model);
-  const optional = fieldPairs
-    .filter((pair) => pair.optional)
-    .map(({ local }) => `${holder}.${local}`);
-  const nullCheck =
-    optional.length === 0 ? '' : `, after a check that ${optional.join(' and ')} is not null`;
+  const targetHolder = variableOf(targetModel);
+  const localCheck = nullCheck(
+    fieldPairs.flatMap((pair) => (pair.localOptional ? [`${holder}.${pair.local}`] : [])),
+  );
+  const targetCheck = nullCheck(
+    fieldPairs.flatMap((pair) => (pair.targetOptional ? [`${targetHolder}.${pair.target}`] : [])),
+  );
   const names = [
     `${model}.${field} (${targetModel})`,
     ...backRelations.map((back) => `${targetModel}.${back.field} (${model})`),
   ];
   return [
     `${names.join(' and ')}: ${types.join('; ')}`,
-    `  ${model}.${field}: ${rootAccessor(relation.targetCollection)}.where(${filterFor(fieldPairs, holder, 'target')}).first()${nullCheck}`,
+    `  ${model}.${field}: ${rootAccessor(relation.targetCollection)}.where(${filterFor(fieldPairs, holder, 'target')}).first()${localCheck}`,
     ...backRelations.map(
       (back) =>
-        `  ${targetModel}.${back.field}: ${rootAccessor(relation.collection)}.where(${filterFor(fieldPairs, variableOf(targetModel), 'local')}).${back.list ? 'all' : 'first'}()`,
+        `  ${targetModel}.${back.field}: ${rootAccessor(relation.collection)}.where(${filterFor(fieldPairs, targetHolder, 'local')}).${back.list ? 'all' : 'first'}()${targetCheck}`,
     ),
   ];
 }
@@ -102,8 +112,7 @@ function linesOf(relation: LeftOutRelation): string[] {
 export function relationTypesNeverEqualWarning(
   leftOut: readonly LeftOutRelation[],
 ): ContractSourceDiagnostic | undefined {
-  // The Prisma 6 client has neither side of a relation when one is marked `@ignore`, so nothing is lost then.
-  const relations = leftOut.filter(({ backRelations }) => backRelations.length > 0);
+  const relations = leftOut.filter(({ ignoredInPrisma6 }) => !ignoredInPrisma6);
   return relationsWarning({
     code: 'PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL',
     intro:

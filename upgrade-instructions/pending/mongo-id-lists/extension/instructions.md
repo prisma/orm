@@ -7,7 +7,7 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*(?:\bObjectId\b|@map\("_id"\)))[\s\S]*?@relation\([^)]*\bfields\s*:'
-        - '(?<![\s\S])(?=[\s\S]*\btype\.ObjectId\b)[\s\S]*?\brel\.(?:belongsTo|hasOne|hasMany)\([^)]*\bfrom\s*:'
+        - '(?<![\s\S])(?=[\s\S]*(?:\btype\.ObjectId\b|@prisma/orm-(?:family-|target-)?mongo/))[\s\S]*?\brel\.(?:belongsTo|hasOne|hasMany)\([^)]*\bfrom\s*:'
   - id: mongo-list-relation-keys
     summary: |
       In a MongoDB Prisma schema, `fields` and `references` on a list relation were ignored. They now state a relation over a list of ids, `tags Tag[] @relation(fields: [tagIDs], references: [id])`. A list relation whose `fields` names no list, or that has only one of the two, is refused with `PSL_INVALID_RELATION_ATTRIBUTE`. A relation field that now matches two keys fails with `PSL_AMBIGUOUS_BACKRELATION`.

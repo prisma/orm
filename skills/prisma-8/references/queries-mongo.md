@@ -316,7 +316,12 @@ await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.addToSet(t
 await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.pull(tagId)]);     // unlink
 ```
 
-When the other model keeps a list too, as every many-to-many relation of a Prisma 6 schema does (`contract emit` lists them in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`), make the same change there: `db.orm.tags.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)])`. Otherwise the include from the tag, and Prisma 6 code that is still running, does not see the link, without an error. These are two writes, so a failure in between leaves the lists different; both are safe to repeat. Deleting a document does not remove its id from any list. An include ignores such an id; to clean up, `db.orm.posts.where({ tagIDs: tagId }).updateAndCount((p) => [p.tagIDs.pull(tagId)])`.
+When the other model keeps a list too, as every many-to-many relation of a Prisma 6 schema does (`contract emit` lists them in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`):
+
+- **Make the same change there:** `db.orm.tags.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)])`. Otherwise the include from the tag, and Prisma 6 code that is still running, does not see the link, without an error.
+- **After a failure, repeat both writes.** They are two writes, so a failure in between leaves the lists different. Both are safe to repeat.
+
+Deleting a document does not remove its id from any list. An include ignores such an id. To clean up: `db.orm.posts.where({ tagIDs: tagId }).updateAndCount((p) => [p.tagIDs.pull(tagId)])`.
 
 ### Deletes and key changes that other documents depend on
 

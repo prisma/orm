@@ -181,4 +181,45 @@ model Seat {
       "    Class.seats: db.orm.Seat.where({ classId: Buffer.from(classDocument.id).toString('hex') }).all()",
     ]);
   });
+
+  it('get queries that keep `db` for the client and check an optional field on either side', async () => {
+    expect(
+      await leftOutLines(`
+model Db {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  code   String? @unique @db.ObjectId
+  tables Table[]
+}
+
+model Table {
+  id     Int     @id @map("_id")
+  dbCode String?
+  db     Db?     @relation(fields: [dbCode], references: [code])
+}
+`),
+    ).toEqual([
+      '  Table.db (Db) and Db.tables (Table): Table.dbCode is string, Db.code is objectId',
+      '    Table.db: db.orm.Db.where({ code: table.dbCode }).first(), after a check that table.dbCode is not null',
+      '    Db.tables: db.orm.Table.where({ dbCode: dbDocument.code }).all(), after a check that dbDocument.code is not null',
+    ]);
+  });
+
+  it('are listed without a relation back when the other model has none, which Prisma 6 refuses', async () => {
+    expect(
+      await leftOutLines(`
+model Level {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+}
+
+model Game {
+  id      Int    @id @map("_id")
+  levelId String
+  level   Level  @relation(fields: [levelId], references: [id])
+}
+`),
+    ).toEqual([
+      '  Game.level (Level): Game.levelId is string, Level.id is objectId',
+      '    Game.level: db.orm.Level.where({ id: game.levelId }).first()',
+    ]);
+  });
 });

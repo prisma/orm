@@ -58,12 +58,12 @@ describe('include() on a contract 8.0.1 stored with a join that is now refused',
         const read = async (query: OwnersRoot) =>
           (await query.include('listedPet').all().toArray()).map(({ id, listedPet }) => [
             id,
-            listedPet === null,
+            listedPet,
           ]);
 
         const rows = [
-          ['o1', false],
-          ['o2', true],
+          ['o1', { id: expect.stringMatching(/^[ab]$/), sitterEmails: null }],
+          ['o2', null],
         ];
         expect({ all: await read(owners), limit: await read(owners.limit(2)) }).toEqual({
           all: rows,

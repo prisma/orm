@@ -110,7 +110,11 @@ model Session {
 
 The Prisma 6 client converts the key to an ObjectId before it compares, so it loads the relation. The database holds text in one field and an ObjectId in the other, and MongoDB never finds the two equal. An include in Prisma 8 would find nothing, without an error.
 
-**On MongoDB, Prisma 8 never converts a key in a relation.** A relation says that two stored values are equal. MongoDB compares stored values by their type, so no comparison inside the database finds stored text equal to a stored ObjectId. Prisma 8 chooses to have the two types agree in the schema, and not to convert one of them silently. The queries in the warning find the documents, because there the application passes the value and the client writes it with the type of the field. Speed is not the reason: `$lookup` [can use an index](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/) when it converts the key and not the indexed field. The fix is to store both fields with one type, which a team can do once Prisma 6 no longer writes them. A conversion that the schema states explicitly on the relation would be a decision of its own.
+**On MongoDB, Prisma 8 never converts a key in a relation.** A relation says that two stored values are equal. MongoDB compares stored values by their type, so no comparison inside the database finds stored text equal to a stored ObjectId. Prisma 8 chooses to have the two types agree in the schema, and not to convert one of them silently.
+
+The queries in the warning find the documents, because there the application passes the value and the client writes it with the type of the field. Speed is not the reason: `$lookup` [can use an index](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/) when it converts the key and not the indexed field.
+
+The fix is to store both fields with one type, which a team can do once Prisma 6 no longer writes them. A conversion that the schema states explicitly on the relation would be a decision of its own.
 
 The reader accepts such a schema. The contract has both fields, and the relation on neither model. `contract emit` gives one warning, `PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL`, that lists every such relation with the two types and the queries to use instead of an include. A relation with a side marked `@ignore` is not listed, because the Prisma 6 client doesn't have it either.
 

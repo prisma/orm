@@ -7,7 +7,7 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
         - '(?<![\s\S])(?=[\s\S]*(?:\bObjectId\b|@map\("_id"\)))[\s\S]*?@relation\([^)]*\bfields\s*:'
-        - '(?<![\s\S])(?=[\s\S]*\btype\.ObjectId\b)[\s\S]*?\brel\.(?:belongsTo|hasOne|hasMany)\([^)]*\bfrom\s*:'
+        - '(?<![\s\S])(?=[\s\S]*(?:\btype\.ObjectId\b|@prisma/orm-(?:family-|target-)?mongo/))[\s\S]*?\brel\.(?:belongsTo|hasOne|hasMany)\([^)]*\bfrom\s*:'
   - id: mongo-list-relation-keys
     summary: |
       In a MongoDB Prisma schema, `fields` and `references` on a list relation were ignored. They now state a relation over a list of ids, `tags Tag[] @relation(fields: [tagIDs], references: [id])`. A list relation whose `fields` names no list, or that has only one of the two, is refused with `PSL_INVALID_RELATION_ATTRIBUTE`. A relation field that now matches two keys fails with `PSL_AMBIGUOUS_BACKRELATION`.
@@ -105,7 +105,7 @@ posts Post[]
 
 ## `prisma6-mongo-relations`
 
-This applies only to a project whose contract source is `prisma6Schema()`. Do not change the Prisma 6 schema for it.
+This applies only to a project whose contract source is `prisma6Schema()`. Do not change the Prisma 6 schema for it, with one exception: for `PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED`, remove `@map` from the list and copy the stored ids in the two passes that the [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#pslprisma6_mongo_mapped_id_list_unsupported) gives.
 
 - Emit the contract and type-check the project. An `include` of a relation the warning `PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL` lists no longer compiles. It returned no documents before. Replace it with the query the warning gives for it. That query loads the related documents of one document. Where the include was on a list, load them all with one `in` query, as the `prisma-8` skill shows in `references/queries-mongo.md`.
 - If you removed a many-to-many relation from the Prisma 6 schema only to make `contract emit` work, you can put it back.
