@@ -127,14 +127,16 @@ describe('rollback() with the error of a callback', () => {
     expect(await items().countDocuments()).toBe(1);
   });
 
-  it('gives the advice of an inner transaction that was still open', async () => {
+  it('names both mistakes that leave an inner transaction open, and gives the advice for them', async () => {
     const transaction = await observed.driver.beginTransaction();
     const error = structuredError('RUNTIME.TRANSACTION_SUSPENDED', 'Still open.', {
       fix: 'Await it.',
     });
     await transaction.rollback({ error });
     await expect(transaction.commit()).rejects.toMatchObject({
-      message: expect.stringMatching(/returned while an inner transaction was still open/),
+      message: expect.stringContaining(
+        'because the transaction was used, or its callback returned, while an inner transaction was still open.',
+      ),
       fix: 'Await it.',
       cause: error,
     });

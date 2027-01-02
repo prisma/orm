@@ -267,6 +267,24 @@ describe('work on the outer context', { timeout: timeouts.spinUpMongoMemoryServe
     expect(await stored()).toEqual([1, 3]);
   });
 
+  it('rolls back everything when the inner callback sends it and lets the refusal through', async () => {
+    const outcome = await caught(
+      observed.runtime.transaction(async (tx) => {
+        await write(tx, 1);
+        await expect(tx.transaction(() => write(tx, 2))).rejects.toMatchObject(suspended);
+        await expect(write(tx, 3)).rejects.toMatchObject({
+          ...rolledBack,
+          message: expect.stringContaining(
+            'because the transaction was used, or its callback returned, while an inner transaction was still open.',
+          ),
+          cause: suspended,
+        });
+      }),
+    );
+    expect(outcome).toMatchObject(leftOpen);
+    expect(await stored()).toEqual([]);
+  });
+
   it('is refused to the second of two inner transactions started at once', async () => {
     const results = await observed.runtime.transaction((tx) =>
       Promise.allSettled([

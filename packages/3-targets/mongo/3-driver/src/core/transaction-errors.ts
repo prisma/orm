@@ -83,7 +83,7 @@ export function statementFailedError(cause: unknown): StructuredError {
 export function callbackFailedError(cause: unknown): StructuredError {
   const because =
     isStructuredError(cause) && cause.code === SUSPENDED
-      ? 'the callback of a transaction() call returned while an inner transaction was still open.'
+      ? 'the transaction was used, or its callback returned, while an inner transaction was still open.'
       : 'the callback of a transaction() call failed. MongoDB cannot undo a part of a transaction, so a failure in an inner transaction rolls back the whole one.';
   return rolledBackError(
     because,

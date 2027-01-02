@@ -91,7 +91,7 @@ So a function that opens its own transaction can be called inside another one. I
 
 [^POS-40496]: **POS-40496.** While an inner transaction on MongoDB is open, work on the outer one must be refused. *Applies to:* MongoDB, for every statement and every further `transaction(fn)`. The outer transaction can go on afterwards.
 
-ADR 326 rejects joining the outer transaction on SQL, because a failure that the inner code handles would leave its earlier writes in place. Here it does not: no inner work is stored after an inner failure, and the outermost call always rejects. The first failure stays the `cause` of every later error. When a statement failed and the inner callback then throws another error, that is the statement's error.
+ADR 326 rejects joining the outer transaction on SQL, because a failure that the inner code handles would leave its earlier writes in place. Here it does not: no inner work is stored after an inner failure, and the outermost call always rejects. An inner call that rejects only because a middleware's `activityEnded` hook threw is not such a failure: the inner transaction had succeeded, so its work is stored if the outer callback catches the error, as on SQL (section 3). The first failure stays the `cause` of every later error. When a statement failed and the inner callback then throws another error, that is the statement's error.
 
 On SQL an inner transaction waits for the statements that were sent on the outer one before it, because a rollback to the savepoint could undo them. On MongoDB nothing can be undone separately, so the inner transaction only asks whether the transaction is still usable. If it was rolled back, the inner callback is not called.
 
@@ -159,6 +159,8 @@ async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
 await withRetries(() => runtime.transaction(async (tx) => { /* … */ }));
 ```
 
+Put the loop around the outermost transaction only. A write conflict ends the whole transaction, so a loop around an inner one would run again in a transaction that is over, and each attempt would reject.
+
 The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An application that passes the connection of another library, such as Mongoose, can have two copies of `mongodb`, and the class of one does not match the errors of the other. For the same reason the driver recognises errors by name, code and label. That the labelled error can be reached through `cause` is part of this decision. The rule of section 2 makes the loop correct: a duplicate key that `fn` caught is not reported as an error to run again.[^POS-17218]
 
 **When the commit fails,** the application must know whether anything was stored. The code of the `cause` tells:[^POS-84525]
@@ -172,7 +174,7 @@ The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An
 
 For an unknown result, the message says to read the data before running the transaction again, and `canRunAgain` answers no.
 
-**After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored. The loop above cannot tell such an error from one of `fn`. A hook that runs a MongoDB transaction of its own must therefore catch its errors: one with the label `TransientTransactionError` would make the loop run a stored transaction again.
+**After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. An inner call rejects in the same way when the hook throws after the inner transaction succeeded, and the outer transaction can go on. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored. The loop above cannot tell such an error from one of `fn`. A hook that runs a MongoDB transaction of its own must therefore catch its errors: one with the label `TransientTransactionError` would make the loop run a stored transaction again.
 
 ### 4. Requests in one transaction are sent one after another
 
@@ -222,7 +224,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 
 - **The `mongodb` package's `withTransaction`.** It repeats whatever the callback does, and hides extra round trips (section 3).
 - **An exported retry function.** It would be a permanent name for a few lines. It can be added later.
-- **No `tx.transaction`.** The compiler would tell everybody at once that MongoDB cannot undo a part. But every function that opens a transaction would need a second form for a caller that has one, and code shared with a SQL database would change (section 1).
+- **No `tx.transaction`.** The compiler would tell everybody at once that MongoDB cannot undo a part. Most libraries for MongoDB that we looked at refuse a transaction inside a transaction: [Mongoose](https://mongoosejs.com/docs/transactions.html) on the same session, [Entity Framework Core](https://www.mongodb.com/docs/entity-framework/v8.4/interact-data/transactions/), [Laravel](https://www.mongodb.com/docs/drivers/php/laravel-mongodb/current/transactions/), [Mongoid](https://github.com/mongodb/mongoid/blob/master/lib/mongoid/clients/sessions.rb) and [MikroORM](https://github.com/mikro-orm/mikro-orm/blob/master/packages/mongodb/src/MongoConnection.ts). [Spring](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html) joins the outer one by default, as we do. The usual way on MongoDB is to pass the open session to each function that takes part, and passing `tx` along works here too. Refusing would only take away that a function can say by itself that its writes belong together: every function that opens a transaction would need a second form for a caller that has one, and code shared with a SQL database would change. The reasons for refusing do not apply: no second transaction is started on the server, no inner work is stored by halves, and a failure is always reported (section 1).
 - **Joining the outer transaction, and going on after a caught inner failure.** The work that the inner callback did before its failure would be stored, without the rest. ADR 326 rejects this.
 - **A second, independent transaction for the inner call.** Its work would stay when the outer one is rolled back, and when both change one document, MongoDB refuses one of them.
 - **Undoing the inner writes ourselves.** It needs a read before every write, and after a duplicate key the server has ended the whole transaction already.

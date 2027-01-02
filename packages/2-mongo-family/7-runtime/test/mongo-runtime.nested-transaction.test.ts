@@ -107,8 +107,8 @@ describe('tx.transaction', () => {
     const { runtime, calls } = setUp([
       {
         name: 'slow',
-        activityStarted: async (_activity, ctx) => {
-          if (ctx.inTransaction()) await hook;
+        activityStarted: async ({ kind }, ctx) => {
+          if (kind === 'transaction' && ctx.inTransaction()) await hook;
         },
       },
     ]);

@@ -89,7 +89,7 @@ On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 a
 
 `db.transaction(fn)` runs `fn(tx)`, commits when it returns, and resolves with its result. When `fn` throws, nothing is stored and the call rejects with that error, unchanged. The client connects on first use, as for a query.
 
-`tx` has the client's query members with the same types: `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`. Everything run through them belongs to the transaction, and so does a prepared handle given `tx`. It also has `invalidated`, as on PostgreSQL. `tx.orm` serves the custom collection classes that `db.orm` serves, once those exist. The type is `MongoTransactionContext<Contract>`. `db` is not assignable to it, so a function that takes one cannot be called outside a transaction.
+`tx` has the client's query members with the same types: `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`, and `transaction` for an inner transaction (section 2). Everything run through them belongs to the transaction, and so does a prepared handle given `tx`. It also has `invalidated`, as on PostgreSQL. `tx.orm` serves the custom collection classes that `db.orm` serves, once those exist. The type is `MongoTransactionContext<Contract>`. `db` is not assignable to it, so a function that takes one cannot be called outside a transaction.
 
 A row stream read after the transaction ended fails with `RUNTIME.TRANSACTION_CLOSED`, by the decision that transaction-scoped streams are invalidated and not buffered (ADR 187).
 
@@ -163,7 +163,7 @@ Section 3 is what makes this correct: a duplicate key that the callback caught i
 
 **When the commit fails,** the application must know whether anything was stored:
 
-- **Nothing was stored** if, and only if, the `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`. The driver gives it in two cases only: a statement had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, for example at its time limit, and not the label `UnknownTransactionCommitResult`. Its own `cause` is that error.
+- **Nothing was stored** if, and only if, the `cause` is `DRIVER.TRANSACTION_ROLLED_BACK`. The driver gives it in three cases only: a statement had failed, an inner transaction had failed or was still open, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, for example at its time limit, and not the label `UnknownTransactionCommitResult`. Its own `cause` is the first failure, or the commit's error.
 - **Unknown** with any other `cause`, whatever its label. Usually the connection failed, and the driver has then already sent the commit a second time, which MongoDB makes safe. It also happens when the replica set does not confirm the write in time, or cannot meet the write concern. MongoDB gives that last error no label, although the transaction may be stored. The message says that the transaction may have been stored, and to read the data before running it again. `canRunAgain` answers no.
 
 Both reject with `RUNTIME.TRANSACTION_COMMIT_FAILED`, as on PostgreSQL, and the code of the `cause` tells them apart.
@@ -210,9 +210,9 @@ The runtime has no public member that says whether it is in a transaction, becau
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED`. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
-| Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activity, the guard on ended transactions, and the two `RUNTIME.*` errors. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
-| Client | `db.transaction(fn)`, which adds the client's members to the runtime's context |
+| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `answered`, `commit` and `rollback`. `answered()` waits for the statements before it, and rejects if the transaction was rolled back. `rollback({ error })` records a callback's error as the first failure. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED`. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
+| Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activities, the order of outer and inner transactions, the guard on ended transactions, and the errors `RUNTIME.TRANSACTION_COMMIT_FAILED`, `RUNTIME.TRANSACTION_SUSPENDED` and `RUNTIME.TRANSACTION_CLOSED`. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
+| Client | `db.transaction(fn)`, which adds the client's members to the runtime's context, at every depth |
 
 SQL reaches the same through `connection()` and a function `withTransaction(runtime, fn)`. MongoDB has no held connections, so a method on the runtime is enough. The runtime that `db.runtime()` gives keeps `transaction`, as SQL's keeps `connection()`, so that code which receives only a runtime can open a transaction, and `mongoOrm` can be built on it.
 
@@ -241,9 +241,16 @@ Against a real replica set unless it says otherwise.
 10. Middleware receives the transaction and its statements as section 8 says, for commit, rollback, a rejected commit and a caught failure. A hook that refuses the transaction's start leaves no session open.
 11. A transaction open when `db.close()` is called completes, and `close()` resolves after it. Section 10 holds for a URL and for the application's own `mongoClient`, and no session is left open in any case above.
 12. `upsert` in a transaction rejects with the duplicate-key error itself.
-13. Type tests: a second argument to `db.transaction` is refused, `tx`'s query members have the types of `db`'s, `tx.transaction` does not exist, and `db` is not accepted as a `MongoTransactionContext`.
-14. Documents: a decision record for sections 2 to 6; ADRs 271, 326 and 335, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill has the porting table, the loop of section 4 and the mistake of section 2. A fresh agent with only the skill ports the Prisma 6 example, and its result keeps the stock right when a product is missing. The forms that replace `onDelete` pass a test with a post added at the same time.
-15. Criteria 4, 5, 6, 7 and 12 also pass once on servers 7.0 and 9.0.
+13. Type tests: a second argument to `db.transaction` is refused, `tx`'s query members have the types of `db`'s, `tx.transaction` exists, refuses a second argument and gives its callback a context of the same type as `tx`, and `db` is not accepted as a `MongoTransactionContext`.
+14. Documents: a decision record for sections 2 to 6; ADRs 271, 326 and 335, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill has the porting table, the loop of section 4 and the mistake of section 2, and says to put the loop around the outermost transaction only. Where it introduces `tx.transaction`, it warns that "try this, and go on if it fails" loses everything on MongoDB. A fresh agent with only the skill ports the Prisma 6 example, and its result keeps the stock right when a product is missing. The forms that replace `onDelete` pass a test with a post added at the same time.
+15. Criteria 4, 5, 6, 7, 12 and 16 also pass once on servers 7.0 and 9.0.
+16. An inner transaction, `tx.transaction(fn)`, behaves as section 1 of ADR 357 says. In every case but the first and the last, nothing is stored:
+    - It succeeds, also two levels deep: its work is stored when the outermost transaction commits, and not if that one fails.
+    - Its callback throws, also before it sent anything: the whole transaction is rolled back at once, and the inner call rejects with that error, unchanged.
+    - The outer callback catches that error. If it sends another statement, this rejects with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is the first failure. If it returns, the outer call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`.
+    - The inner callback catches the error of a failed statement and returns: the inner call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, and the transaction is over.
+    - A callback returns while an inner transaction is open: its call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, with `DRIVER.TRANSACTION_ROLLED_BACK` and then `RUNTIME.TRANSACTION_SUSPENDED` as causes. If the callback throws instead, its call rejects with that error.
+    - Work sent on `tx` while an inner transaction is open rejects with `RUNTIME.TRANSACTION_SUSPENDED`. If that error is caught where it occurs, the transaction can go on and commit.
 
 ## Constraints and assumptions
 
