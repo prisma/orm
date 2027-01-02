@@ -78,6 +78,58 @@ const { MongoClient, ObjectId } = require('mongodb');
     { TaskN: [{ _id: id('task'), projectId: gone }] },
     () => p.project.delete({ where: { id: gone.toHexString() } }),
   );
+
+  for (const x of ['R', 'C']) {
+    const account = id('account');
+    await attempt(
+      `change Account.email <- onUpdate Cascade Login.accountEmail <- onUpdate ${x === 'R' ? 'Restrict' : 'Cascade'} Device`,
+      {
+        Account: [{ _id: account, email: 'old' }],
+        Login: [{ _id: id('login'), accountEmail: 'old' }],
+        [`Device${x}`]: [{ _id: id('device'), k: 'old' }],
+      },
+      () => p.account.update({ where: { id: account.toHexString() }, data: { email: 'new' } }),
+    );
+  }
+
+  const changes = {
+    delete: (model, where) => p[model].delete({ where }),
+    change: (model, where, data) => p[model].update({ where, data }),
+  };
+  for (const [what, run] of Object.entries(changes)) {
+    for (const [state, value] of Object.entries({
+      null: { slug: null },
+      missing: {},
+      "'red'": { slug: 'red' },
+    })) {
+      const team = id('team');
+      await attempt(
+        `${what} a Team whose slug is ${state} <- Cascade Member, Restrict Domain`,
+        {
+          Team: [{ _id: team, ...value }],
+          Member: [
+            { _id: id('member of red'), k: 'red' },
+            { _id: id('member with null'), k: null },
+            { _id: id('member without key') },
+          ],
+          Domain: [{ _id: id('domain with null'), k: null }, { _id: id('domain without key') }],
+        },
+        () => run('team', { id: team.toHexString() }, { slug: 'green' }),
+      );
+    }
+    const room = id('room');
+    await attempt(
+      `${what} a Room whose number is null <- Cascade Seat, key of two fields`,
+      {
+        Room: [{ _id: room, building: 'A', number: null }],
+        Seat: [
+          { _id: id('seat with null'), building: 'A', number: null },
+          { _id: id('seat without number'), building: 'A' },
+        ],
+      },
+      () => run('room', { id: room.toHexString() }, { number: '1' }),
+    );
+  }
   await p.$disconnect();
   await c.close();
 })().catch((e) => {

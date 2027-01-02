@@ -93,3 +93,64 @@ model TaskR {
   parent TaskR? @relation("treeR", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   children TaskR[] @relation("treeR")
 }
+
+model Account {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  email String @unique
+  logins Login[]
+}
+
+model Login {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  accountEmail String @unique
+  account Account @relation(fields: [accountEmail], references: [email], onUpdate: Cascade)
+  devicesR DeviceR[]
+  devicesC DeviceC[]
+}
+
+model DeviceR {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String
+  login Login @relation(fields: [k], references: [accountEmail], onUpdate: Restrict)
+}
+
+model DeviceC {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String
+  login Login @relation(fields: [k], references: [accountEmail], onUpdate: Cascade)
+}
+
+model Team {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  slug String? @unique
+  members Member[]
+  domains Domain[]
+}
+
+model Member {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String?
+  team Team? @relation(fields: [k], references: [slug], onDelete: Cascade, onUpdate: Cascade)
+}
+
+model Domain {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String?
+  team Team? @relation(fields: [k], references: [slug], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Room {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  building String?
+  number String?
+  seats Seat[]
+
+  @@unique([building, number])
+}
+
+model Seat {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  building String?
+  number String?
+  room Room? @relation(fields: [building, number], references: [building, number], onDelete: Cascade, onUpdate: Cascade)
+}
