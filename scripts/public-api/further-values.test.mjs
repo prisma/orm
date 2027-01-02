@@ -239,10 +239,6 @@ describe('a further value of an input set that breaks somebody', () => {
       'export declare function label(labels: Promise<ReadonlyMap<string, Record<OrderByDirection, string>>>): void;',
     ],
     [
-      'the set bounds an inferred type',
-      'export declare function label<const T>(value: T): T extends readonly (infer U extends OrderByDirection)[] ? { a: U } : { b: 1 };',
-    ],
-    [
       'a type guard names what the set leaves',
       "export declare function label(value: unknown): value is { readonly by: Exclude<OrderByDirection, 'asc'> };",
     ],
@@ -291,6 +287,19 @@ describe('a further value of an input set that breaks somebody', () => {
       );
     });
   }
+});
+
+describe('a further value in a type that the comparison cannot tell apart', () => {
+  it('names only the set where the set bounds an inferred type', () => {
+    const more =
+      'export declare function label<const T>(value: T): T extends readonly (infer U extends OrderByDirection)[] ? { a: U } : { b: 1 };';
+    const result = check({
+      release: direction(twoDirections, more),
+      current: direction(threeDirections, more),
+      atTag: [],
+    });
+    deepStrictEqual(names(result.breaks), ['. Order type', '. OrderByDirection type']);
+  });
 });
 
 describe('a further value that changes a set that is no input', () => {
