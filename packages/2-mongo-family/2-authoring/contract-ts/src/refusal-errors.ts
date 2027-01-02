@@ -148,13 +148,6 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'wildcard-with-type':
     'combines a wildcard key with a hashed, 2d or 2dsphere key, which MongoDB does not allow.',
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
-  'hashed-list':
-    'is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element.',
-  'unique-hashed': 'is unique and hashed, which MongoDB does not allow. Use 1 or -1.',
-  'ttl-several-fields':
-    'sets expireAfterSeconds on several fields; MongoDB removes documents by an index on one field.',
-  'sparse-with-filter':
-    'combines sparse: true with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove sparse, and say in partialFilterExpression which documents the index covers.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',

@@ -181,14 +181,6 @@ const INDEX_SHAPE_MESSAGES: Readonly<
 > = {
   'unique-wildcard': () => 'Unique indexes cannot use wildcard() fields',
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
-  'hashed-list': () =>
-    'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
-  'unique-hashed': () =>
-    'A hashed index cannot be unique. Leave out `type: "hashed"`; an ordinary index can be unique.',
-  'ttl-several-fields': () =>
-    'expireAfterSeconds needs an index on exactly one field; MongoDB does not remove documents by an index on several',
-  'sparse-with-filter': (model: string) =>
-    `Index on model "${model}" combines \`sparse: true\` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove \`sparse\`, and say in \`filter\` which documents the index covers.`,
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',

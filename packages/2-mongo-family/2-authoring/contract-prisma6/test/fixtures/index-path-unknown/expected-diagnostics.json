@@ -3,19 +3,19 @@
     "code": "PSL_INDEX_FIELD_NOT_FOUND",
     "file": "schema.prisma",
     "line": 11,
-    "message": "@@index([title, address.town]) on model \"Post\" lists \"address.town\", but \"Address\" has no field \"town\". Prisma 6 refuses this too."
+    "message": "@@index([title, address.town]) on model \"Post\" lists \"address.town\", but \"Address\" has no field \"town\". Prisma 6 refuses this too. Correct the name."
   },
   {
     "code": "PSL_INDEX_FIELD_NOT_FOUND",
     "file": "schema.prisma",
     "line": 12,
-    "message": "@@index([address.city.x(sort: Asc)]) on model \"Post\" lists \"address.city.x\", but \"address.city\" is not a composite type. Prisma 6 refuses this too."
+    "message": "@@index([address.city.x(sort: Asc)]) on model \"Post\" lists \"address.city.x\", but \"address.city\" is not a composite type. Prisma 6 refuses this too. List \"address.city\" itself."
   },
   {
     "code": "PSL_INDEX_FIELD_NOT_FOUND",
     "file": "schema.prisma",
     "line": 13,
-    "message": "@@unique([address.geo.alt]) on model \"Post\" lists \"address.geo.alt\", but \"Geo\" has no field \"alt\". Prisma 6 refuses this too."
+    "message": "@@unique([address.geo.alt]) on model \"Post\" lists \"address.geo.alt\", but \"Geo\" has no field \"alt\". Prisma 6 refuses this too. Correct the name."
   },
   {
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",

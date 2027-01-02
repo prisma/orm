@@ -45,7 +45,6 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 - **Criteria:** spec 1 to 3, 5 and 6 for id lists.
 - **Also here,** two older refusals whose advice does not fit an id on a variant (found in slice 1's QA). A variant that copies its base's id with `@onCreate(now())` is told to declare the default on the base, where it already is: say to remove it from the variant. A variant whose own field is stored as `_id` beside the base's is told to give it another stored name, which an id can't have: say to remove the field.
-- **After prisma/orm#31625 is on `main`:** the model that holds a list of ids gets the relation's index, in PSL and TypeScript, as the model with a single key does. Whichever of the two pull requests merges second makes this change.
 - **Notes:** the warning that lists id lists. The new decision record, with links from ADR 174, 178 and 319. An upgrade instruction covers contracts the builder now refuses and PSL list relations whose `fields` was ignored until now.
 
 ### 5. `id-generators`

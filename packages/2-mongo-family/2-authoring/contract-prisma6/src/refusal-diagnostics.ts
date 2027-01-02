@@ -209,11 +209,11 @@ export function refusalDiagnostic(
       if (site === undefined) break;
       const problem =
         refusal.kind === 'indexFieldUnknown'
-          ? `"${refusal.owner.name}" has no field "${refusal.fieldName}"`
-          : `"${refusal.partPath}" is not a composite type`;
+          ? `"${refusal.owner.name}" has no field "${refusal.fieldName}". Prisma 6 refuses this too. Correct the name.`
+          : `"${refusal.partPath}" is not a composite type. Prisma 6 refuses this too. List "${refusal.partPath}" itself.`;
       return {
         code: 'PSL_INDEX_FIELD_NOT_FOUND',
-        message: `${site.label} lists "${refusal.path}", but ${problem}. Prisma 6 refuses this too.`,
+        message: `${site.label} lists "${refusal.path}", but ${problem}`,
         sourceId: site.sourceId,
         span: site.span,
       };

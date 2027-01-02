@@ -2,7 +2,6 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import {
   type ApplyScopeResult,
   applyPolymorphicScopeToMongoIndex,
-  DOCUMENT_ID,
   defaultMongoIndexName,
   indexLookupKey,
   type MongoCollectionInput,
@@ -179,24 +178,12 @@ function isUnsupportedIdIndex(index: IndexNode, model: ModelNode, scope: IndexPa
   if (first === undefined || rest.length > 0) return false;
   const [key, direction] = first;
   if (direction !== 1 && direction !== -1) return false;
-  if (storedIndexKey(key, model.modelName, scope) !== DOCUMENT_ID) return false;
+  if (storedIndexKey(key, model.modelName, scope) !== '_id') return false;
   return direction === 1 || collectionOptionsOf(model, scope)?.timeseries === undefined;
 }
 
 function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
-}
-
-function holdsList({ many, type }: IndexPathPart, lookups: TypeLookups): boolean {
-  if (many !== false) return true;
-  const bsonTypes = type?.kind === 'scalar' ? bsonTypesOfCodec(type.codecId, lookups) : undefined;
-  return bsonTypes?.length === 1 && bsonTypes[0] === 'array';
-}
-
-/** Whether a key leads to or through a list, which MongoDB refuses to store under a hashed index, an empty one included. */
-function leadsThroughList(key: string, modelName: string, input: IndexCheckInput): boolean {
-  const resolved = resolveIndexPath(key, modelName, input.scope);
-  return resolved.ok && resolved.value.some((part) => holdsList(part, input.lookups));
 }
 
 /** The default collation the models give each collection that has one. */
@@ -254,15 +241,7 @@ function indexShapeProblem(
     return 'wildcard-with-type';
   }
   if (directions.includes('hashed') && keys.length > 1) return 'hashed-several-fields';
-  if (directions.includes('hashed') && options.unique) return 'unique-hashed';
-  if (
-    directions.includes('hashed') &&
-    keys.some(([key]) => leadsThroughList(key, model.modelName, input))
-  ) {
-    return 'hashed-list';
-  }
   if (hasWildcard && options.expireAfterSeconds !== undefined) return 'ttl-with-wildcard';
-  if (keys.length > 1 && options.expireAfterSeconds !== undefined) return 'ttl-several-fields';
   if (!hasWildcard && options.wildcardProjection !== undefined) {
     return 'projection-without-wildcard';
   }
@@ -327,12 +306,6 @@ export function checkModelIndexes(
       return {
         kind: 'refused',
         refusal: { kind: 'indexScopeConflict', key, reason: scoped.reason, signature },
-      };
-    }
-    if (scoped.index.sparse === true && scoped.index.partialFilterExpression !== undefined) {
-      return {
-        kind: 'refused',
-        refusal: { kind: 'indexShape', key, rule: 'sparse-with-filter', signature },
       };
     }
     return { kind: 'accepted', written, index: scoped.index };

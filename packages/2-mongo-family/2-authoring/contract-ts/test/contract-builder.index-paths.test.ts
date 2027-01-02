@@ -49,7 +49,6 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
       items: field.valueObject(Item).many(),
       tags: string().many(),
       loose: field.valueObject(Item).many({ elementsNullable: true }),
-      vector: field.scalar(type.Vector()),
     },
     relations: {
       cover: rel.hasOne('Cover'),
@@ -268,19 +267,6 @@ describe('an index on a path into an embedded document', () => {
     });
   });
 
-  it.each([
-    ['a list', { tags: 'hashed' }],
-    ['a path through a list', { 'items.sku': 'hashed' }],
-    ['a path that ends at a list', { 'address.tags': 'hashed' }],
-    ['a list of embedded models', { 'photos.title': 'hashed' }],
-    ['a value stored as an array', { vector: 'hashed' }],
-  ] as const)('refuses a hashed index on %s', (_, fields) => {
-    expect(refusalOf([index(fields)])).toMatchObject({
-      code: 'CONTRACT.INDEX_INVALID',
-      meta: { modelName: 'Shop', reason: 'hashed-list' },
-    });
-  });
-
   it('refuses a path of a variant that starts at a field of its base', () => {
     expect(refusalOf([], [index({ 'address.city': 1 })])).toMatchObject({
       code: 'CONTRACT.FIELD_UNKNOWN',
@@ -373,32 +359,6 @@ describe('a unique index on a path', () => {
         partialFilterExpression: { 'items.sku': { $gte: '' } },
       }),
     ]);
-  });
-});
-
-describe('a combination MongoDB always refuses', () => {
-  const filter = { partialFilterExpression: { name: 'a' } };
-
-  it.each([
-    ['unique-hashed', index({ name: 'hashed' }, { unique: true })],
-    ['ttl-several-fields', index({ name: 1, kind: 1 }, { expireAfterSeconds: 60 })],
-    ['sparse-with-filter', index({ name: 1 }, { sparse: true, ...filter })],
-  ])('refuses %s', (reason, refused) => {
-    expect(refusalOf([refused])).toMatchObject({
-      code: 'CONTRACT.INDEX_INVALID',
-      meta: { reason },
-    });
-  });
-
-  it('refuses sparse on a variant, whose index has the condition of the variant', () => {
-    expect(refusalOf([], [index({ 'spot.city': 1 }, { sparse: true })])).toMatchObject({
-      meta: { modelName: 'Kiosk', reason: 'sparse-with-filter' },
-    });
-  });
-
-  it('accepts sparse: false beside a filter', () => {
-    const indexes = [index({ kind: 1 }, { sparse: false, ...filter })];
-    expect(storedIndexes('shops', build(indexes))).toHaveLength(1);
   });
 });
 

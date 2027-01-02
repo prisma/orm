@@ -379,7 +379,6 @@ Afterwards `db.shops.getIndexes()` shows the index with `unique: true`. On a tes
 
 - Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `addr.city_1`. An index created by hand under that name is adopted as it is.
 - Index at most one list per index. MongoDB refuses a document that has values in two lists of one index. Two fields of the same list are fine.
-- MongoDB has its own index on the id, so an index on the id alone is refused.
 
 ## Workflow — Add an extension-typed scalar (pgvector)
 

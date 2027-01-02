@@ -212,49 +212,6 @@ step('sparse name and items.sku, one name and no items', () => {
   ]);
 });
 
-print('-- an index on _id alone in a time-series and a clustered collection');
-const kinds = {
-  'time-series': { timeseries: { timeField: 'at' } },
-  clustered: { clusteredIndex: { key: { _id: 1 }, unique: true } },
-};
-for (const [kind, options] of Object.entries(kinds)) {
-  for (const [keys, indexOptions] of [
-    [undefined, undefined],
-    [{ _id: 1 }, {}],
-    [{ _id: -1 }, {}],
-    [{ _id: 1 }, { unique: true }],
-    [{ _id: 1 }, { sparse: true }],
-  ]) {
-    const label = keys ? `${EJSON.stringify(keys)} ${EJSON.stringify(indexOptions)}` : 'no index';
-    step(`${kind}, ${label}`, () => {
-      db.c.drop();
-      db.createCollection('c', options);
-      if (keys) db.c.createIndex(keys, indexOptions);
-      return db.c.getIndexes();
-    });
-  }
-}
-
-print('-- a hashed index on a list, or on a path through one');
-const hashedCases = {
-  tags: [{}, { tags: null }, { tags: [] }, { tags: ['a'] }],
-  'items.sku': [{}, { items: null }, { items: [] }, { items: [{ sku: 'a' }] }],
-  'address.tags': [{ address: null }, { address: { tags: [] } }],
-};
-for (const [path, docs] of Object.entries(hashedCases)) {
-  step(`hashed ${path}, ${docs.map((doc) => EJSON.stringify(doc)).join(' | ')}`, () => {
-    fresh({ [path]: 'hashed' }, {});
-    return insertAll(docs.map((doc) => ({ ...doc })));
-  });
-}
-step('hashed tags with a filter that leaves the document out', () => {
-  fresh({ tags: 'hashed' }, { partialFilterExpression: { kind: 'a' } });
-  return insertAll([
-    { kind: 'b', tags: [] },
-    { kind: 'a', tags: [] },
-  ]);
-});
-
 print('-- a unique sparse index on a path through a list with a null element');
 for (const docs of [
   [{ items: [null] }, { items: [null] }],

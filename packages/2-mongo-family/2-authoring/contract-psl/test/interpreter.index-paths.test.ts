@@ -148,12 +148,6 @@ describe('a PSL index on a path into a composite type', () => {
       'name(sort: Desc)',
     ],
     [
-      '@@index([items.sku], type: "hashed")',
-      'PSL_INVALID_INDEX',
-      'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
-      '@@index([items.sku], type: "hashed")',
-    ],
-    [
       '@@index([address.city()])',
       'PSL_INVALID_ATTRIBUTE_SYNTAX',
       '"address.city" is a field, not a function. Write address.city.',
@@ -176,12 +170,6 @@ describe('a PSL index on a path into a composite type', () => {
       'PSL_INVALID_INDEX',
       'Unique index field "items.note" on model "Shop": "items.note" is optional. So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too. Make "items.note" required.',
       'items.note',
-    ],
-    [
-      '@@index([name], sparse: true, filter: "{}")',
-      'PSL_INVALID_INDEX',
-      'Index on model "Shop" combines `sparse: true` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove `sparse`, and say in `filter` which documents the index covers.',
-      '@@index([name], sparse: true, filter: "{}")',
     ],
     [
       '@@unique([items.sku])',

@@ -91,12 +91,7 @@ Every index Prisma 6 accepts is read and stays as Prisma 6 built it, without a f
 
 ### An index on the id alone
 
-`@@index([id])` is accepted today by every source, and can never exist: MongoDB always has the index `_id_`. It ignores `{ _id: 1 }` under any name and refuses `{ _id: -1 }` and any option (run), so `db verify` reports it missing for ever, and a migration that creates it fails its own check afterwards.
-
-- **PSL and TypeScript refuse it,** and `@@unique([id])` and `@id @unique` with it: an index whose only key is the stored `_id`, ascending or descending, with any options. The message says that MongoDB has that index already, so the line can go. No contract that ever passed a migration stops building. Dropping the line instead would need a second rule for a descending index and for one with options, which are not the index MongoDB has.
-- **The Prisma 6 reader refuses it too,** since `reader-ids` (prisma/orm#31629), which took over the whole rule. Prisma 6's `validate` accepts `@@index([id])`, and its `db push` fails on it, so no database holds it and removing the line changes nothing.
-- **A time-series collection is different** (run): it has no index on `_id`, and MongoDB creates `{ _id: 1 }` and `{ _id: -1 }` there. The descending one is accepted, because it works today. The ascending one is refused, because introspection leaves out every index with that key.
-- **The rule compares the stored key.** `id.region` on a value object stored as `_id`, `items._id`, a hashed index on the id and an index with more fields are real indexes and stay accepted.
+PSL, TypeScript and the reader refuse it since `reader-ids` (prisma/orm#31629). Paths change one thing: the rule compares the stored key, so `id.region` on a value object stored as `_id`, and `items._id`, are real indexes and are accepted.
 
 ## Where it goes
 
@@ -109,13 +104,14 @@ Every index Prisma 6 accepts is read and stays as Prisma 6 built it, without a f
 
 ## Two pull requests
 
-1. **Paths and the id rule.** It waits for nobody. PSL and TypeScript refuse a unique index on a path that counts as optional: "not supported yet: make each part of the path required". A `filter` or `sparse: true` the user writes is kept as written and is a way out. The message offers `sparse: true` only where it leaves out every document without a value: an index on one path whose last part is required and not a list, and not on a variant, whose index has a filter (run). It says that no filter helps when a part below a list may have no value, and names that part. Accepting it as a plain index would refuse the second shop without an address at run time, and the second pull request would then have to change every such index, its name and the storage hash.
+1. **Paths.** It waits for nobody. PSL and TypeScript refuse a unique index on a path that counts as optional: "not supported yet: make each part of the path required". A `filter` or `sparse: true` the user writes is kept as written and is a way out. The message offers `sparse: true` only where it leaves out every document without a value: an index on one path whose last part is required and not a list, and not on a variant, whose index has a filter (run). It says that no filter helps when a part below a list may have no value, and names that part. Accepting it as a plain index would refuse the second shop without an address at run time, and the second pull request would then have to change every such index, its name and the storage hash.
 2. **The filter for a path,** after slice 2b of the implied-indexes project. It replaces that refusal. Its function takes from the caller whether each part is optional, a list, or has nullable elements. The planner's check on `[]` then skips an index whose filter leaves an empty list out, and the plan's order depends on every part of a path: `address Address?` that becomes required replaces the index on `addr.city`. Since it only accepts more, it doesn't have to be in the same release.
 
 ## Not included
 
 - Paths into `Json` and `Bson` (rule 3).
-- An index over two different lists. MongoDB creates it and then refuses a document that fills both (error 171). Two top-level lists behave the same and are accepted today. The skill gets one sentence. (A hashed index on a list, or on a path through one, is refused, a top-level list too: MongoDB refuses every document that holds a list there, an empty one included, with error 16766 (run).)
+- An index over two different lists. MongoDB creates it and then refuses a document that fills both (error 171). Two top-level lists behave the same and are accepted today. The skill gets one sentence.
+- Shapes MongoDB refuses on any field: a hashed index on a list, a unique hashed index, `sparse: true` beside a filter, and `expireAfterSeconds` on several fields. A path makes none of them worse than an ordinary field does, so refusing them is a change of its own.
 - Relations over nested fields.
 
 ## Acceptance criteria
@@ -126,6 +122,6 @@ Every index Prisma 6 accepts is read and stays as Prisma 6 built it, without a f
 4. A Prisma 6 database with each index in the table, pushed by the real Prisma 6, signs and verifies strictly without findings. So does one with a unique index on an optional field below a list.
 5. Renaming a nested field with `--rename`, and removing one with `--delete`, gives a plan that applies to a database with data and ends with the right indexes. A new required list under a unique index on a path is not filled with `[]` without a word: the plan does what it does for `tags String[] @unique`.
 6. A hand-made `address.city_1` can be adopted: after `@@index([address.city])` is added, `db verify --strict` passes and the plan changes nothing.
-7. An index on the id alone is refused by PSL, TypeScript and the reader (done in prisma/orm#31629). Hashed and compound ones, `id.region` and `items._id` are accepted.
+7. An index on `id.region` of a value object stored as `_id`, and one on `items._id`, are accepted; one on the id alone stays refused (prisma/orm#31629).
 8. (Second pull request) The table under "Unique indexes" holds for a Prisma 8 schema on 7.0, 8.x and 9.0, and equality uses the index. Each case the rule on lists refuses is refused, and `nullsDistinct: false` gives the plain index. Making `address` required replaces the index.
-9. The skill, the error reference, "10. MongoDB Family" and the upgrade instructions describe the result. The instructions cover a schema that has an index on the id alone.
+9. The skill, the error reference, "10. MongoDB Family" and the upgrade instructions describe the result.
